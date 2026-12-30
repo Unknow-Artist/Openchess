@@ -135,7 +135,11 @@ Technik: Electron, React, TypeScript, Vite und SQLite. Der ausführliche Bauplan
 
 ## Quellen und Lizenz
 
-Openchess steht unter der **GPL-3.0-or-later**. Den Lizenztext findest du in [resources/engine/Copying.txt](resources/engine/Copying.txt).
+Copyright (C) 2026 Unknow-Artist
+
+Openchess ist freie Software: Du darfst es unter den Bedingungen der GNU General Public License, Version 3 oder (nach deiner Wahl) jeder späteren Version, weitergeben und verändern. Openchess wird ohne jede Garantie bereitgestellt. Einzelheiten stehen in der Datei [LICENSE](LICENSE).
+
+Openchess verwendet:
 
 - [Stockfish 19](https://github.com/official-stockfish/Stockfish), GPL-3.0
 - [chessground](https://github.com/lichess-org/chessground) und [chessops](https://github.com/niklasf/chessops), GPL-3.0-or-later
