@@ -11,7 +11,7 @@ function Tile({ kind, title, text, piece, onClick }: { kind: string; title: stri
   </button>;
 }
 
-export function Menu({ due, onReview, theme, onTheme, onPlay, onCoach, onHistory, onProgress, onLearn, learnText, onPuzzles, puzzleText, onTactics, tacticText }: { /** Fällige Wiederholungen */ due: number; onReview(): void; onLearn(): void; learnText: string; onTactics(): void; tacticText: string; onPuzzles(): void; puzzleText: string; theme: string; onCoach(): void; onTheme(): void; onPlay(time?: string): void; onHistory(): void; onProgress(): void }) {
+export function Menu({ due, onReview, theme, onTheme, sound, onSound, onPlay, onCoach, onHistory, onProgress, onLearn, learnText, onPuzzles, puzzleText, onTactics, tacticText }: { /** Fällige Wiederholungen */ due: number; onReview(): void; onLearn(): void; learnText: string; onTactics(): void; tacticText: string; onPuzzles(): void; puzzleText: string; theme: string; sound: boolean; onSound(): void; onCoach(): void; onTheme(): void; onPlay(time?: string): void; onHistory(): void; onProgress(): void }) {
   const [quip] = useState(() => QUIPS[next++ % QUIPS.length]);
   return <div className="menu">
     <div className="intro"><h1>Openchess</h1><p className="quip">{quip}</p></div>
@@ -31,6 +31,6 @@ export function Menu({ due, onReview, theme, onTheme, onPlay, onCoach, onHistory
       <Tile kind="zuletzt" title="Zuletzt gespielt" text="Alle Partien" piece="r" onClick={onHistory} />
       <Tile kind="fortschritt" title="Fortschritt" text="Stärke und Fehler" piece="k" onClick={onProgress} />
     </nav>
-    <button className="theme" onClick={onTheme}>{theme === 'dark' ? 'Hell anzeigen' : 'Dunkel anzeigen'}</button>
+    <div className="prefs"><button className="theme" onClick={onTheme}>{theme === 'dark' ? 'Hell anzeigen' : 'Dunkel anzeigen'}</button><button className="theme" onClick={onSound}>{sound ? 'Töne ausschalten' : 'Töne einschalten'}</button></div>
   </div>;
 }

@@ -4,7 +4,9 @@ import type { Config } from '@lichess-org/chessground/config';
 import type { Key } from '@lichess-org/chessground/types';
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { Snapshot } from '../core/rules';
+import { soundFor } from '../core/sound';
 import type { Color } from '../shared/types';
+import { play } from './sound';
 
 export interface Arrow { uci: string; kind: 'best' | 'threat' }
 interface Props {
@@ -41,6 +43,12 @@ export function Board({ snap, orientation, movable, arrows = [], hint, marks, mi
     return () => { ro.disconnect(); g.destroy(); cg.current = null; };
   }, []);
   useEffect(() => { cg.current?.set(config()); });
+  const heard = useRef(snap);
+  useEffect(() => {
+    const kind = mini ? null : soundFor(heard.current, snap);
+    heard.current = snap;
+    if (kind) play(kind);
+  }, [snap]);
 
   return <div className={mini ? 'board mini' : 'board'}><div ref={el} className="cg-wrap" />{children}</div>;
 }

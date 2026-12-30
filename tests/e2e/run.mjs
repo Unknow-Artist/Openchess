@@ -311,6 +311,32 @@ const scenarios = {
     await page.locator('.duebar').click(); await at('1 von 2'); await away().click(); await at('2 von 2'); await away().click(); await page.getByText('Du hast alles aussortiert.').waitFor();
     await btn('Rückgängig').click(); await at('2 von 2'); await btn('← Rätselweg').click(); await btn('Rätsel lösen').click(); await page.getByText('Du bist am Zug').waitFor(); assert.equal(await away().count(), 0);
   },
+  async toene() {
+    // Mitschreiben, was wirklich abgespielt wird. Die Länge verrät den Ton.
+    const listen = () => page.evaluate(() => { window.heard = []; const start = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { const d = this.buffer.getChannelData(0); window.heard.push({ kind: { 12: 'move', 20: 'capture', 45: 'check' }[Math.round(this.buffer.duration * 100)], loud: Math.max(...d) > .1, ctx: this.context }); return start.apply(this, a); }; });
+    const heard = () => page.evaluate(() => window.heard.map(h => h.kind)), until = n => page.waitForFunction(k => window.heard.length >= k, n);
+    // Drei Rätsel: Der Gegner schlägt, zieht ruhig, gibt Schach
+    const [{ Chess }, { parseFen }, { parseUci }] = await Promise.all([import('chessops/chess'), import('chessops/fen'), import('chessops/util')]);
+    const kindOf = (fen, m) => { const p = Chess.fromSetup(parseFen(fen).unwrap()).unwrap(), n = p.board.occupied.size(); p.play(parseUci(m)); return p.isCheck() ? 'check' : p.board.occupied.size() < n ? 'capture' : 'move'; };
+    const { trail } = JSON.parse(readFileSync('src/shared/puzzles.json', 'utf8')), kinds = ['capture', 'move', 'check'], picks = kinds.map(k => trail.find(([, fen, m]) => kindOf(fen, m.split(' ')[0]) === k)); assert.ok(picks.every(Boolean));
+    await page.waitForTimeout(300); await app.close();
+    const d = new DatabaseSync(join(data, 'openchess.db')); picks.forEach((p, i) => d.prepare('insert into reviews values (?,0,?)').run(p[0], `2026-12-0${i + 1}`)); d.close();
+    await launch(); await listen(); await page.waitForTimeout(300); await shot('menue');
+    await page.locator('.duebar').click();
+    for (let i = 0; i < 3; i++) {
+      await page.getByText(`Aufgabe ${i + 1} von 3`).waitFor(); await until(i + 1); await page.waitForTimeout(300); assert.deepEqual(await heard(), kinds.slice(0, i + 1)); if (i === 0) await shot('schalter');
+      await btn('Nicht mehr üben').click();
+    }
+    await page.waitForFunction(() => window.heard.every(h => h.loud && h.ctx.state === 'running'));
+    // Partie: dein Zug und die Antwort klingen, Zurücknehmen nicht
+    await btn('Hauptmenü').click(); await btn('Gegen Bots').click(); await page.locator('.foe', { hasText: 'Emil' }).click(); await page.getByText('Hilfen', { exact: false }).first().click(); await btn('Alles an').click(); await btn('Emil herausfordern').click();
+    await page.evaluate(() => { window.heard = []; }); await move('e2e4'); await until(1); assert.equal((await heard())[0], 'move'); await myTurn(); await until(2);
+    await btn('Zug zurück').click(); await page.waitForTimeout(500); assert.equal(await plies(), 0); assert.equal((await heard()).length, 2, 'Zurücknehmen klingt');
+    await btn('Töne ausschalten').click(); await move('d2d4'); await page.waitForFunction(() => document.querySelectorAll('.moves > span:not(.n)').length >= 2); await page.waitForTimeout(300); assert.equal((await heard()).length, 2, 'Ton trotz Schalter');
+    assert.equal(query("select value from settings where key='sound'")[0].value, 'false');
+    // Bleibt nach dem Neustart aus. Einschalten lässt gleich einen Zug hören.
+    await page.waitForTimeout(300); await app.close(); await launch(); await listen(); await btn('Töne einschalten').click(); await until(1); assert.deepEqual(await heard(), ['move']); await btn('Töne ausschalten').waitFor();
+  },
   async taktik() {
     const { tactics } = JSON.parse(readFileSync('src/shared/puzzles.json', 'utf8'));
     const solve = async ([, fen, moves]) => {
@@ -451,7 +477,7 @@ const scenarios = {
     const open = async i => { await btn('Hauptmenü').count() && await btn('Hauptmenü').click(); await btn('Zuletzt gespielt', false).click(); await btn('Fortsetzen').nth(i).click(); await page.waitForTimeout(400); };
     await open(0); await page.getByText('Durch Zeit.').waitFor({ timeout: 6000 }); await shot('zeit');
     await btn('Hauptmenü').click(); await btn('Zuletzt gespielt', false).click();
-    await btn('Fortsetzen').nth(0).click(); black = true; await page.waitForFunction(() => document.querySelectorAll('.moves > span:not(.n)').length === 3); await myTurn(); await move('d7d6'); assert.ok(await plies() >= 4); await shot('schwarz'); black = false;
+    await btn('Fortsetzen').nth(0).click(); black = true; await page.waitForFunction(() => document.querySelectorAll('.moves > span:not(.n)').length === 3); await myTurn(); await move('a7a6'); assert.ok(await plies() >= 4); await shot('schwarz'); black = false;
     await open(1); await myTurn(); await move('e1g1'); await page.getByText('0-0', { exact: true }).waitFor();
     await open(2); await myTurn(); await move('b7a8'); await page.locator('.promo').waitFor(); await shot('umwandlung');
     await btn('Springer').click(); await page.getByText('bxa8=S', { exact: true }).waitFor();

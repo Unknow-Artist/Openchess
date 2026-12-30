@@ -103,3 +103,6 @@ progress::-webkit-progress-bar{background:var(--raise)}progress::-webkit-progres
 /* Aussortieren */
 .undo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:14px 18px}
 .dropped{margin-top:12px}.dropped button{text-decoration:underline;font-weight:650;color:var(--ink)}.coach .dropped button{color:inherit}
+
+/* Töne */
+.prefs{display:flex;flex-wrap:wrap;gap:0 20px}.soundtoggle{margin-left:auto}

@@ -18,6 +18,7 @@ import { Review } from './Review';
 import type { Practice } from '../core/progress';
 import { ProgressScreen } from './Progress';
 import { Menu } from './Menu';
+import { play, setSound } from './sound';
 import { Opponents } from './Opponents';
 
 export type Screen = { name: 'tactics' | 'menu' | 'opponents' | 'game' | 'history' | 'progress' } | { name: 'trail' | 'learn'; step?: number } | { name: 'learnstep'; step: number } | { name: 'puzzle'; run: PuzzleRun } | { name: 'replay'; game: GameRecord };
@@ -28,7 +29,7 @@ const DEFAULTS: GameOptions = { opponentId: 'nora', coach: false, strength: 'pas
 
 export function App() {
   const [screen, setScreen] = useState<Screen>({ name: 'menu' });
-  const [theme, setTheme] = useState('dark');
+  const [theme, setTheme] = useState('dark'), [sound, setSoundOn] = useState(true);
   const [options, setOptions] = useState(DEFAULTS);
   const [ready, setReady] = useState(false);
   const [learned, setLearned] = useState<ReadonlySet<string>>(new Set());
@@ -72,6 +73,7 @@ export function App() {
     window.api.solvedPuzzles().then(ids => setSolved(new Set(ids))).catch(() => {});
     window.api.getSettings().then(s => {
       if (s.theme === 'light') setTheme('light');
+      if (s.sound === false) { setSoundOn(false); setSound(false); }
       if (Array.isArray(s.dropped)) setDropped(new Set(s.dropped as string[]));
       if (s.quest) setQuest(s.quest as { step: number; startedAt: string });
       if (s.options) setOptions({ ...DEFAULTS, ...(s.options as GameOptions) });
@@ -84,6 +86,8 @@ export function App() {
     scrollTo(0, 0);
   }, []);
   const change = (o: Partial<GameOptions>) => setOptions(old => { const n = { ...old, ...o }; void window.api.setSetting('options', n); return n; });
+  // Beim Einschalten gleich einen Zug hören lassen
+  const toggleSound = () => { const v = !sound; setSoundOn(v); setSound(v); if (v) play('move'); void window.api.setSetting('sound', v); };
   const toggleTheme = () => { const t = theme === 'dark' ? 'light' : 'dark'; setTheme(t); void window.api.setSetting('theme', t); };
 
   // Neue Partien im Hintergrund nach großen Fehlern durchsuchen, aber nie, während du spielst oder Stockfish für dich rechnet
@@ -135,9 +139,9 @@ export function App() {
     {parent && <nav className="top" aria-label="Zurück">
       <button className="b" onClick={() => go({ name: parent[0] } as Screen)}>← {parent[1]}</button>
       {parent[0] !== 'menu' && <button className="b" onClick={() => go({ name: 'menu' })}>Hauptmenü</button>}
-    </nav>}
+    <button className="b soundtoggle" onClick={toggleSound}>{sound ? 'Töne ausschalten' : 'Töne einschalten'}</button></nav>}
     <div className="screen" key={screen.name}>
-      {screen.name === 'menu' && <Menu due={due.length} onReview={runReview} theme={theme} learnText={currentLearn(learned) < LEARN_STEPS.length ? `Schritt ${currentLearn(learned) + 1} von ${LEARN_STEPS.length}` : 'Ganzer Weg geschafft'} onLearn={() => go({ name: 'learn' })} puzzleText={currentStep(solved) < STEPS ? `Stufe ${currentStep(solved) + 1} von ${STEPS}` : 'Ganzer Weg geschafft'} tacticText={tacticTotal(solved)[0] ? `${tacticTotal(solved)[0]} von ${tacticTotal(solved)[1]} gelöst` : 'Gabel, Spieß und mehr'} onTactics={() => go({ name: 'tactics' })} onPuzzles={() => go({ name: 'trail' })} onTheme={toggleTheme} onCoach={() => { change({ coach: true }); go({ name: 'opponents' }); }} onPlay={time => { change(time ? { coach: false, time } : { coach: false }); go({ name: 'opponents' }); }} onHistory={() => go({ name: 'history' })} onProgress={() => go({ name: 'progress' })} />}
+      {screen.name === 'menu' && <Menu due={due.length} onReview={runReview} sound={sound} onSound={toggleSound} theme={theme} learnText={currentLearn(learned) < LEARN_STEPS.length ? `Schritt ${currentLearn(learned) + 1} von ${LEARN_STEPS.length}` : 'Ganzer Weg geschafft'} onLearn={() => go({ name: 'learn' })} puzzleText={currentStep(solved) < STEPS ? `Stufe ${currentStep(solved) + 1} von ${STEPS}` : 'Ganzer Weg geschafft'} tacticText={tacticTotal(solved)[0] ? `${tacticTotal(solved)[0]} von ${tacticTotal(solved)[1]} gelöst` : 'Gabel, Spieß und mehr'} onTactics={() => go({ name: 'tactics' })} onPuzzles={() => go({ name: 'trail' })} onTheme={toggleTheme} onCoach={() => { change({ coach: true }); go({ name: 'opponents' }); }} onPlay={time => { change(time ? { coach: false, time } : { coach: false }); go({ name: 'opponents' }); }} onHistory={() => go({ name: 'history' })} onProgress={() => go({ name: 'progress' })} />}
       {screen.name === 'progress' && <ProgressScreen onPlay={() => go({ name: 'opponents' })} onPractice={practise} />}
       {screen.name === 'opponents' && <Opponents options={options} onChange={change} onStart={id => { useGame.getState().start({ ...options, opponentId: id }); go({ name: 'game' }); }} />}
       {screen.name === 'game' && <GameScreen key={game?.startedAt} quest={active && task ? { title: task.title, about: task.about, state: reached, finish: finish(active.step) } : undefined} onAgain={() => (active ? runLearn(active.step) : go({ name: 'opponents' }))} onReplay={game => go({ name: 'replay', game })} />}
