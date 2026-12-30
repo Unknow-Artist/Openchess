@@ -7,14 +7,14 @@ export interface TrailChapter { title: string; piece: PieceKey; rank: string; se
 
 // Der Weg schlängelt sich über acht Felder je Kapitel
 const DX = 76, DY = 50, lane = (i: number) => { const m = i % 8; return (m < 5 ? m : 8 - m) - 2; }, ypos = (i: number) => 56 + i * DY + (i >> 3) * 56;
-const INK = '#171B2B', rh = (x: number, y: number) => `M${x} ${y - 9}l18 9-18 9-18-9Z`;
+const INK = '#2B1509', rh = (x: number, y: number) => `M${x} ${y - 9}l18 9-18 9-18-9Z`;
 
 const Tile = () => <svg viewBox="0 0 120 92" aria-hidden="true"><path className="edge" d="M60 24 108 52 60 80 12 52Z" strokeWidth="12" strokeLinejoin="round" /><path className="face" d="M60 10 108 38 60 66 12 38Z" strokeWidth="12" strokeLinejoin="round" /></svg>;
 const BoardDeco = () => {
   const pc = (k: PieceKey, x: number, y: number, fill: string) => <Piece kind={k} x={x - 20} y={y - 36} width="40" height="40" fill={fill} stroke={INK} strokeWidth="1.8" strokeLinejoin="round" />;
   return <svg viewBox="0 0 176 112" aria-hidden="true"><path d="M88 100 16 64v9l72 36 72-36v-9Z" fill={INK} />
     {Array.from({ length: 16 }, (_, i) => <path key={i} d={rh(88 + ((i % 4) - (i >> 2)) * 18, 37 + ((i % 4) + (i >> 2)) * 9)} fill={((i % 4) + (i >> 2)) % 2 ? 'var(--sq-d)' : 'var(--sq-l)'} />)}
-    {pc('q', 88, 37, INK)}{pc('n', 52, 64, '#fff')}{pc('p', 106, 82, '#fff')}</svg>;
+    {pc('q', 88, 37, '#7C4A2A')}{pc('n', 52, 64, '#fff')}{pc('p', 106, 82, '#fff')}</svg>;
 };
 const ClockDeco = () => <svg viewBox="0 0 176 112" aria-hidden="true"><rect x="42" y="14" width="26" height="12" rx="5" fill="var(--coral)" /><rect x="108" y="22" width="26" height="8" rx="4" fill="var(--coral)" /><rect x="16" y="26" width="144" height="76" rx="18" fill={INK} /><rect x="16" y="26" width="144" height="68" rx="18" fill="var(--blue)" /><g fill="#fff"><circle cx="55" cy="60" r="25" /><circle cx="121" cy="60" r="25" /></g><path d="M55 60V43M55 60l11 7M121 60V43M121 60l-12-7" stroke={INK} strokeWidth="5" strokeLinecap="round" fill="none" /></svg>;
 

@@ -48,7 +48,7 @@ function start() {
   Menu.setApplicationMenu(null);
   session.defaultSession.setPermissionRequestHandler((_w, _p, cb) => cb(false));
   win = new BrowserWindow({
-    width: 1360, height: 860, minWidth: 1024, minHeight: 700, backgroundColor: '#10131E', title: 'Openchess', show: false,
+    width: 1360, height: 860, minWidth: 1024, minHeight: 700, backgroundColor: '#26140A', title: 'Openchess', show: false,
     webPreferences: { preload: join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   win.once('ready-to-show', () => win?.show());

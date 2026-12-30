@@ -222,7 +222,7 @@ const scenarios = {
     assert.deepEqual(cards(), [{ id: trail[0][0], stage: 1, due: day(5) }, { id: trail[2][0], stage: 0, due: day(2) }].sort((a, b) => (a.id < b.id ? -1 : 1)));
     // Letzte Stufe: danach kommt es nicht mehr. Dazu mehr als eine Runde fällig
     await dueNow(`update reviews set stage = 3, due_on = '${day(-9)}' where puzzle_id = '${trail[0][0]}'; ` + trail.slice(20, 32).map(r => `insert into reviews values ('${r[0]}', 0, '${day(-1)}')`).join(';'));
-    await page.getByText('13 Aufgaben warten').waitFor(); await btn('Rätsel', false).filter({ hasText: 'Stufe' }).click(); await page.getByText('Eine Runde hat höchstens 10').waitFor(); await page.waitForTimeout(400); await shot('faellig');
+    await page.getByText('13 Aufgaben warten').waitFor(); await btn('Rätsel').first().click(); await page.getByText('Eine Runde hat höchstens 10').waitFor(); await page.waitForTimeout(400); await shot('faellig');
     await btn('Jetzt üben').click(); await page.getByText('Aufgabe 1 von 10').waitFor(); await solve(trail[0]); await page.getByText('Das sitzt.').waitFor(); assert.equal(cards().some(c => c.id === trail[0][0]), false);
     await btn('Hauptmenü').click(); await page.getByText('12 Aufgaben warten').waitFor(); await btn('Hell anzeigen').click();
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1024, 700)); await page.waitForTimeout(500); await shot('klein');
@@ -336,6 +336,26 @@ const scenarios = {
     assert.equal(query("select value from settings where key='sound'")[0].value, 'false');
     // Bleibt nach dem Neustart aus. Einschalten lässt gleich einen Zug hören.
     await page.waitForTimeout(300); await app.close(); await launch(); await listen(); await btn('Töne einschalten').click(); await until(1); assert.deepEqual(await heard(), ['move']); await btn('Töne ausschalten').waitFor();
+  },
+  async galerie() {
+    // Alle Hauptseiten in beiden Farben und zwei Fenstergrößen, ohne seitliches Abschneiden
+    const { trail } = JSON.parse(readFileSync('src/shared/puzzles.json', 'utf8')); await page.waitForTimeout(300); await app.close();
+    const d = new DatabaseSync(join(data, 'openchess.db'));
+    const add = (color, foe, result, reason, moves) => { const id = d.prepare("insert into games (started_at,player_color,opponent_id,result,end_reason,mined) values ('2026-12-29T10:00:00Z',?,?,?,?,1)").run(color, foe, result, reason).lastInsertRowid; moves.split(' ').forEach((m, i) => d.prepare('insert into moves values (?,?,?)').run(id, i + 1, m)); };
+    add('white', 'nora', '1-0', 'Matt', 'e2e4 e7e5 f1c4 b8c6 d1h5 g8f6 h5f7'); add('white', 'jonas', '0-1', 'Aufgabe', 'e2e4 e7e5 g1f3 b8c6 f1c4 c6d4 f3e5 d8g5 e5f7 g5g2 h1f1 g2e4'); add('black', 'emil', null, null, 'e2e4 e7e5 g1f3');
+    for (let i = 0; i < 3; i++) d.prepare('insert into reviews values (?,0,?)').run(trail[i][0], '2026-12-01'); d.close();
+    await launch();
+    const fits = async n => { await page.waitForTimeout(350); await shot(n); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${n} seitlich abgeschnitten`); };
+    for (const [mode, w, h] of [['dunkel', 1360, 860], ['hell', 1360, 860], ['klein', 1024, 700]]) {
+      await app.evaluate(({ BrowserWindow }, [a, b]) => BrowserWindow.getAllWindows()[0].setSize(a, b), [w, h]); if (mode === 'hell') await btn('Hell anzeigen').click(); if (mode === 'klein') await btn('Dunkel anzeigen').click();
+      await page.mouse.move(2, 2); await fits(`${mode}-menue`); assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), `Hauptmenü scrollt: ${mode}`);
+      for (const [n, name] of [['gegner', 'Gegen Bots'], ['raetsel', 'Rätsel'], ['taktik', 'Taktik'], ['lernen', 'Lernen'], ['verlauf', 'Zuletzt gespielt'], ['fortschritt', 'Fortschritt']]) {
+        await btn(name, n === 'gegner').first().click(); if (n === 'fortschritt') await page.locator('.bars').waitFor({ timeout: 60000 }); await fits(`${mode}-${n}`);
+        if (n === 'verlauf') { await btn('Analysieren').first().click(); await page.locator('.stats').waitFor(); await page.getByRole('button', { name: /wichtige[rn] Moment/ }).waitFor({ timeout: 60000 }); await page.locator('progress').waitFor({ state: 'detached', timeout: 60000 }); await page.getByRole('button', { name: /wichtige[rn] Moment/ }).click(); await fits(`${mode}-analyse`); }
+        await btn('Hauptmenü', false).last().click();
+      }
+      await btn('Mit dem Coach', false).first().click(); await btn('Coach-Partie starten').click(); await page.waitForTimeout(1500); await fits(`${mode}-coach`); await btn('Hauptmenü').click();
+    }
   },
   async taktik() {
     const { tactics } = JSON.parse(readFileSync('src/shared/puzzles.json', 'utf8'));

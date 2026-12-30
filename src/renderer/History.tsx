@@ -14,7 +14,7 @@ function Row({ g, onOpen, onResume }: { g: GameRecord; onOpen(): void; onResume(
     <div><h2>{bot.name}{bot.elo ? `, ${bot.elo} Elo` : ''}</h2>
       <p><strong className={o === 'Sieg' ? 'good' : o === 'Niederlage' ? 'bad' : ''}>{o}</strong>{g.result ? ` durch ${g.endReason}` : ''} nach {n} {n === 1 ? 'Zug' : 'Zügen'}</p>
       <p className="soft">{when(g.startedAt)}, du hattest {g.playerColor === 'white' ? 'Weiß' : 'Schwarz'}</p></div>
-    <div className="btns">{!g.result && <button className="b p" onClick={onResume}>Fortsetzen</button>}<button className={g.result ? 'b p' : 'b'} onClick={onOpen}>{g.result ? 'Analysieren' : 'Ansehen'}</button></div></div>;
+    <div className="btns">{!g.result && <button className="b p" onClick={onResume}>Fortsetzen</button>}<button className="b" onClick={onOpen}>{g.result ? 'Analysieren' : 'Ansehen'}</button></div></div>;
 }
 
 export function History({ onPlay, onOpen, onResume }: { onPlay(): void; onOpen(g: GameRecord): void; onResume(g: GameRecord): void }) {

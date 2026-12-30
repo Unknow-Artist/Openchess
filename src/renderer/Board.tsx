@@ -32,7 +32,7 @@ export function Board({ snap, orientation, movable, arrows = [], hint, marks, mi
     drawable: {
       enabled: !mini,
       autoShapes: arrows.map(a => ({ orig: a.uci.slice(0, 2) as Key, dest: a.uci.slice(2, 4) as Key, brush: a.kind })),
-      brushes: { best: brush('b', '#FFC940'), threat: brush('t', '#FF5A3C'), green: brush('g', '#55D8A9'), red: brush('r', '#FF7F61'), blue: brush('u', '#3558F5'), yellow: brush('y', '#FFC940') } as never,
+      brushes: { best: brush('b', '#F5B820'), threat: brush('t', '#D63C1E'), green: brush('g', '#6E9A3C'), red: brush('r', '#EC9068'), blue: brush('u', '#7A4522'), yellow: brush('y', '#F5B820') } as never,
     },
   });
 
