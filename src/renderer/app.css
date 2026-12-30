@@ -102,10 +102,12 @@ progress::-webkit-progress-bar{background:var(--raise)}progress::-webkit-progres
 .switch i{position:relative;flex:none;width:48px;height:28px;border-radius:14px;background:var(--raise);box-shadow:inset 0 0 0 1.5px var(--soft);transition:background .15s}
 .switch i::after{content:"";position:absolute;top:5px;left:5px;width:18px;height:18px;border-radius:50%;background:var(--soft);transition:transform .15s}
 .switch[aria-checked=true] i{background:var(--act);box-shadow:none}.switch[aria-checked=true] i::after{transform:translateX(20px);background:var(--on-act)}
-.volume{display:grid;grid-template-columns:1fr auto;padding:14px 0 8px;border-top:1px solid var(--line)}.volume output{color:var(--soft);font-variant-numeric:lining-nums tabular-nums}
+.volume{display:grid;grid-template-columns:1fr auto;padding:12px 0 4px;border-top:1px solid var(--line)}.volume output{color:var(--soft);font-variant-numeric:lining-nums tabular-nums}
 .volume input{grid-column:1/-1;appearance:none;width:100%;height:36px;margin:0;background:none;cursor:pointer}
 .volume input::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(var(--act),var(--act)) 0/var(--v) 100% no-repeat,var(--raise)}
 .volume input::-webkit-slider-thumb{appearance:none;width:24px;height:24px;margin-top:-8px;border-radius:50%;background:var(--act);box-shadow:0 0 0 3px var(--surface)}
+.volume:has(:disabled){opacity:.5}.volume input:disabled{cursor:default}
+@media(max-height:760px){.sheet{padding:18px 26px 22px}.sheet h2{margin-bottom:6px}.switch{padding:10px 0}.volume{padding:8px 0 0}.sheet>.b{margin-top:12px}}
 .volume input:hover::-webkit-slider-thumb{filter:brightness(1.1)}
 
 /* Kopfzeile: leise Knöpfe, damit Brett und Inhalt führen */

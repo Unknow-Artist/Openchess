@@ -18,7 +18,7 @@ import { Review } from './Review';
 import type { Practice } from '../core/progress';
 import { ProgressScreen } from './Progress';
 import { Menu } from './Menu';
-import { play, setSound, setVolume } from './sound';
+import { play, prepare, setMusicVolume, setSound, setVolume } from './sound';
 import { Gear, Settings, type Prefs } from './Settings';
 import { Opponents } from './Opponents';
 
@@ -30,7 +30,7 @@ const DEFAULTS: GameOptions = { opponentId: 'nora', coach: false, strength: 'pas
 
 export function App() {
   const [screen, setScreen] = useState<Screen>({ name: 'menu' });
-  const [prefs, setPrefs] = useState<Prefs>({ sound: true, effects: true, music: true, volume: 100, theme: 'dark' }), [settings, setSettings] = useState(false), { theme } = prefs;
+  const [prefs, setPrefs] = useState<Prefs>({ sound: true, effects: true, music: true, volume: 100, musicVolume: 100, theme: 'dark' }), [settings, setSettings] = useState(false), { theme } = prefs;
   const [options, setOptions] = useState(DEFAULTS);
   const [ready, setReady] = useState(false);
   const [learned, setLearned] = useState<ReadonlySet<string>>(new Set());
@@ -74,8 +74,8 @@ export function App() {
     window.api.solvedPuzzles().then(ids => setSolved(new Set(ids))).catch(() => {});
     window.api.getSettings().then(s => {
       // Wer die Töne vor 0.16.0 ausgeschaltet hat, bekommt auch keine Effekte
-      const p: Prefs = { sound: s.sound !== false, effects: (s.effects ?? s.sound) !== false, music: (s.music ?? s.sound) !== false, volume: typeof s.volume === 'number' ? s.volume : 100, theme: s.theme === 'light' ? 'light' : 'dark' };
-      setPrefs(p); setSound('sound', p.sound); setSound('effects', p.effects); setVolume(p.volume); setSound('music', p.music);
+      const p: Prefs = { sound: s.sound !== false, effects: (s.effects ?? s.sound) !== false, music: (s.music ?? s.sound) !== false, volume: typeof s.volume === 'number' ? s.volume : 100, musicVolume: typeof s.musicVolume === 'number' ? s.musicVolume : 100, theme: s.theme === 'light' ? 'light' : 'dark' };
+      setPrefs(p); setSound('sound', p.sound); setSound('effects', p.effects); setVolume(p.volume); setMusicVolume(p.musicVolume); setSound('music', p.music); prepare();
       if (Array.isArray(s.dropped)) setDropped(new Set(s.dropped as string[]));
       if (s.quest) setQuest(s.quest as { step: number; startedAt: string });
       if (s.options) setOptions({ ...DEFAULTS, ...(s.options as GameOptions) });
@@ -91,10 +91,12 @@ export function App() {
   const setPref = (c: Partial<Prefs>) => {
     // Wer bei Lautstärke 0 einschaltet, soll auch etwas hören
     if ((c.sound || c.effects || c.music) && !prefs.volume) c = { ...c, volume: 50 };
+    if (c.music && !prefs.musicVolume) c = { ...c, musicVolume: 50 };
     setPrefs({ ...prefs, ...c });
     // Alle Schalter speichern, damit sie nach dem Neustart unabhängig bleiben
     for (const [k, v] of Object.entries({ sound: prefs.sound, effects: prefs.effects, music: prefs.music, ...c })) void window.api.setSetting(k, v);
     if (c.volume !== undefined) setVolume(c.volume);
+    if (c.musicVolume !== undefined) setMusicVolume(c.musicVolume);
     if (c.sound !== undefined) setSound('sound', c.sound);
     if (c.effects !== undefined) setSound('effects', c.effects);
     if (c.music !== undefined) setSound('music', c.music);

@@ -315,7 +315,7 @@ const scenarios = {
   },
   async toene() {
     // Mitschreiben, was wirklich abgespielt wird. Die Länge verrät den Ton.
-    const listen = () => page.evaluate(() => { window.heard = []; const start = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { const d = this.buffer.getChannelData(0); if (this.buffer.duration < 5) window.heard.push({ kind: { 12: 'move', 20: 'capture', 45: 'check', 50: 'right', 35: 'wrong', 100: 'win', 90: 'lose', 70: 'draw' }[Math.round(this.buffer.duration * 100)], loud: Math.max(...d) > .1, ctx: this.context }); return start.apply(this, a); }; });
+    const listen = () => page.evaluate(() => { window.heard = []; const start = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { const d = this.buffer.getChannelData(0); if (this.buffer.duration < 5) window.heard.push({ at: performance.now(), kind: { 12: 'move', 20: 'capture', 45: 'check', 50: 'right', 35: 'wrong', 100: 'win', 90: 'lose', 70: 'draw' }[Math.round(this.buffer.duration * 100)], loud: Math.max(...d) > .1, ctx: this.context }); return start.apply(this, a); }; });
     const heard = () => page.evaluate(() => window.heard.map(h => h.kind)), until = n => page.waitForFunction(k => window.heard.length >= k, n);
     // Drei Rätsel: Der Gegner schlägt, zieht ruhig, gibt Schach
     const [{ Chess }, { parseFen }, { parseUci }] = await Promise.all([import('chessops/chess'), import('chessops/fen'), import('chessops/util')]);
@@ -331,12 +331,13 @@ const scenarios = {
       await btn('Nicht mehr üben').click();
     }
     await page.waitForFunction(() => window.heard.every(h => h.loud && h.ctx.state === 'running'));
-    // Partie: dein Zug und die Antwort klingen, Zurücknehmen nicht
+    // Partie: dein Zug und die Antwort klingen, Zurücknehmen nicht. Dein Ton kommt sofort, auch wenn die Seite beschäftigt ist.
+    await page.evaluate(() => { for (const k of ['mousedown', 'mouseup']) addEventListener(k, () => { if (!window.heard.length) window.up = performance.now(); }, true); });
     await btn('Hauptmenü').click(); await btn('Gegen Bots').click(); await page.locator('.foe', { hasText: 'Emil' }).click(); await page.getByText('Hilfen', { exact: false }).first().click(); await btn('Alles an').click(); await btn('Emil herausfordern').click();
-    await page.evaluate(() => { window.heard = []; }); await move('e2e4'); await until(1); assert.equal((await heard())[0], 'move'); await myTurn(); await until(2);
+    await page.evaluate(() => { window.heard = []; }); await move('e2e4'); await until(1); assert.equal((await heard())[0], 'move'); { const ms = await page.evaluate(() => window.heard[0].at - window.up); console.log(`Ton nach ${ms.toFixed(1)} ms`); assert.ok(ms < 15, `Ton erst nach ${ms} ms`); } await myTurn(); await until(2); await page.waitForTimeout(300); assert.equal((await heard()).length, 2, 'Zug klingt doppelt');
     await btn('Zug zurück').click(); await page.waitForTimeout(500); assert.equal(await plies(), 0); assert.equal((await heard()).length, 2, 'Zurücknehmen klingt');
     // Einstellungen öffnen sich über der Partie, ohne sie zu verlassen
-    const sw = n => page.getByRole('switch', { name: n }), slider = () => page.getByRole('slider', { name: 'Lautstärke' }), open = () => btn('Einstellungen').click(), done = () => btn('Fertig').click();
+    const sw = n => page.getByRole('switch', { name: n }), slider = () => page.getByRole('slider', { name: 'Lautstärke gesamt' }), open = () => btn('Einstellungen').click(), done = () => btn('Fertig').click();
     const db = k => query(`select value from settings where key='${k}'`)[0].value, on = async (n, v) => assert.equal(await sw(n).getAttribute('aria-checked'), String(v), n);
     await open(); await shot('partie'); await sw('Töne').click(); await on('Töne', false); await on('Soundeffekte', true); await page.keyboard.press('f'); await page.keyboard.press('Escape'); await page.locator('dialog').waitFor({ state: 'detached' });
     await page.getByText('Du bist am Zug').waitFor(); await move('d2d4'); await page.waitForFunction(() => document.querySelectorAll('.moves > span:not(.n)').length >= 2); await page.waitForTimeout(300); assert.equal((await heard()).length, 2, 'Ton trotz Schalter'); assert.equal(db('sound'), 'false');
@@ -353,7 +354,7 @@ const scenarios = {
     await page.evaluate(() => { window.heard = []; }); await move(bad); await page.waitForFunction(() => window.heard.some(h => h.kind === 'wrong')); await page.getByText('Du bist am Zug').waitFor(); await page.waitForTimeout(300);
     for (let i = 1; i < m.length; i += 2) { await page.getByText('Du bist am Zug').waitFor(); await page.waitForTimeout(250); await move(m[i]); } await page.waitForFunction(() => window.heard.some(h => h.kind === 'right')); black = false;
     // Regler: leiser, Probe beim Loslassen, 0 ist stumm, Einschalten holt ihn hoch
-    const gain = () => page.evaluate(() => window.gains.at(-1).gain.value), spy = () => page.evaluate(() => { window.gains = []; const c = AudioContext.prototype.createGain; AudioContext.prototype.createGain = function () { const g = c.call(this); window.gains.push(g); return g; }; });
+    const gain = () => page.evaluate(() => window.gains[0].gain.value), spy = async () => { await page.context().addInitScript(() => { window.gains = []; const c = AudioContext.prototype.createGain; AudioContext.prototype.createGain = function () { const g = c.call(this); window.gains.push(g); return g; }; }); await page.reload(); await page.getByRole('heading', { name: 'Openchess' }).waitFor(); await listen(); };
     await page.waitForTimeout(300); await app.close(); await launch(); await listen(); await spy(); await open(); assert.equal(await slider().inputValue(), '100');
     const b = await slider().boundingBox(); await page.mouse.move(b.x + b.width - 12, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 5 }); assert.equal((await heard()).length, 0); await page.mouse.up();
     await until(1); assert.equal(await slider().inputValue(), '50'); assert.equal(await gain(), .25); await shot('regler');
@@ -367,26 +368,27 @@ const scenarios = {
   async musik() {
     // Mitschreiben, welches Stück läuft, und den Klang nachmessen
     await page.context().addInitScript(() => {
-      window.music = []; window.long = 0; new PerformanceObserver(l => { for (const e of l.getEntries()) window.long = Math.max(window.long, e.duration); }).observe({ type: 'longtask' }); const P = AudioBufferSourceNode.prototype, start = P.start, stop = P.stop;
+      window.gains = []; const mk = AudioContext.prototype.createGain; AudioContext.prototype.createGain = function () { const g = mk.call(this); window.gains.push(g); return g; }; window.music = []; window.long = 0; new PerformanceObserver(l => { for (const e of l.getEntries()) window.long = Math.max(window.long, e.duration); }).observe({ type: 'longtask' }); const P = AudioBufferSourceNode.prototype, start = P.start, stop = P.stop;
       P.start = function (...a) { if (this.buffer.duration > 5 && this.context instanceof AudioContext) { const e = { at: performance.now() - (window.asked ?? 0), stopped: false, node: this }; window.music.push(e); } return start.apply(this, a); };
       P.stop = function (...a) { const e = window.music.find(x => x.node === this); if (e) e.stopped = true; return stop.apply(this, a); };
     });
     await page.reload(); await page.waitForFunction(() => window.music.length === 1, null, { timeout: 60000 });
-    const measure = () => page.evaluate(() => {
+    const seen = new Set(), measure = () => page.evaluate(() => {
       const { node, at } = window.music.at(-1), b = node.buffer, d = b.getChannelData(0), n = b.sampleRate; let top = 0, bad = 0, sum = 0; for (const x of d) { if (!Number.isFinite(x)) bad++; top = Math.max(top, Math.abs(x)); sum += x * x; }
       // Längste Stille und Stärke einzelner Tonhöhen in den ersten Sekunden
       let quiet = 0, worst = 0; for (let i = 0; i < d.length - 8 * n; i += n / 4) { let m = 0; for (let k = 0; k < n / 4; k++) m = Math.max(m, Math.abs(d[i + k])); quiet = m < .01 ? quiet + .25 : 0; worst = Math.max(worst, quiet); }
       const tone = f => { let a = 0, c = 0; for (let i = 0; i < 2 * n; i++) { a += d[i] * Math.sin(2 * Math.PI * f * i / n); c += d[i] * Math.cos(2 * Math.PI * f * i / n); } return Math.hypot(a, c) / n; };
       return { rechenzeitMs: Math.round(at), stockt: Math.round(window.long), sekunden: Math.round(b.duration), top, bad, rms: Math.sqrt(sum / d.length), ende: Math.max(...d.slice(-2000).map(Math.abs)), worst, C4: tone(261.63), Cis4: tone(277.18), A2: tone(110), Gis2: tone(103.83), ctx: node.context.state };
     });
-    const check = m => { console.log(JSON.stringify(m)); assert.equal(m.bad, 0); assert.ok(m.top > .15 && m.top <= .401, 'Pegel'); assert.ok(m.rms > .01, 'zu leise'); assert.ok(m.ende < .01, 'Ende abgeschnitten'); assert.ok(m.worst < 1.5, 'Lücke'); assert.equal(m.ctx, 'running'); m.sekunden < 160 ? assert.ok(m.C4 > 4 * m.Cis4) : assert.ok(m.A2 > 4 * m.Gis2); };
+    const check = m => { console.log(JSON.stringify(m)); assert.equal(m.bad, 0); assert.ok(m.top > .15 && m.top <= .401, 'Pegel'); assert.ok(m.rms > .01, 'zu leise'); assert.ok(m.ende < .01, 'Ende abgeschnitten'); assert.ok(m.worst < 1.5, 'Lücke'); assert.equal(m.ctx, 'running'); seen.add(m.sekunden); };
     const one = await measure(); check(one);
     // Am Ende folgt das andere Stück
     assert.ok(one.rechenzeitMs < 6000, 'Musik kommt zu spät');
-    await page.evaluate(() => { window.asked = performance.now(); window.long = 0; window.music[0].node.onended(); }); await page.waitForFunction(() => window.music.length === 2, null, { timeout: 60000 }); const two = await measure(); check(two); assert.notEqual(one.sekunden, two.sekunden);
+for (let k = 2; k <= 5; k++) { await page.evaluate(() => { window.asked = performance.now(); window.long = 0; window.music.at(-1).node.onended(); }); await page.waitForFunction(n => window.music.length === n, k, { timeout: 60000 }); check(await measure()); }
+    assert.equal(seen.size, 5, 'Stück doppelt');
     // Esc öffnet und schließt die Einstellungen, der Schalter hält die Musik an und bleibt nach dem Neustart so
     const sw = page.getByRole('switch', { name: 'Musik' }), dialog = n => page.waitForFunction(k => document.querySelectorAll('dialog[open]').length === k, n), esc = async n => { await page.keyboard.press('Escape'); await dialog(n); await page.waitForTimeout(150); await dialog(n); };
-    await esc(1); await shot('einstellungen'); assert.equal(await sw.getAttribute('aria-checked'), 'true'); await sw.click(); assert.ok(await page.evaluate(() => window.music[1].stopped)); await esc(0); await esc(1); await esc(0);
+    await esc(1); await shot('einstellungen'); { const m = page.getByRole('slider', { name: 'Musik-Lautstärke' }); await m.press('Home'); await page.waitForTimeout(200); assert.equal(query("select value from settings where key='musicVolume'")[0].value, '0'); assert.equal(await page.getByRole('slider', { name: 'gesamt' }).inputValue(), '100'); assert.equal(await page.evaluate(() => window.gains[1].gain.value), 0); await sw.click(); assert.ok(await m.isDisabled()); await sw.click(); assert.equal(await m.inputValue(), '50'); assert.equal(await page.evaluate(() => [window.gains[0].gain.value, window.gains[1].gain.value].join()), '1,0.25'); } assert.equal(await sw.getAttribute('aria-checked'), 'true'); await sw.click(); assert.ok(await page.evaluate(() => window.music.at(-1).stopped)); await esc(0); await esc(1); await esc(0);
     await page.reload(); await page.waitForTimeout(2500); assert.equal(await page.evaluate(() => window.music.length), 0, 'Musik trotz Schalter'); await esc(1); assert.equal(await sw.getAttribute('aria-checked'), 'false'); await sw.click(); await page.waitForFunction(() => window.music.length === 1, null, { timeout: 60000 }); await esc(0);
     // In der Partie: Esc schließt zuerst die offene Frage, erst danach öffnet es die Einstellungen. Die Partie bleibt.
     await btn('Gegen Bots').click(); await esc(1); await esc(0); await page.locator('.foe', { hasText: 'Emil' }).click(); await btn('Emil herausfordern').click(); await myTurn();

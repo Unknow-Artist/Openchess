@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { replay } from '../src/core/rules';
-import { gainFor, LENGTH, isEffect, samples, soundFor, type Effect, type Sound } from '../src/core/sound';
+import { gainFor, LENGTH, isEffect, samples, soundFor, soundOf, type Effect, type Sound } from '../src/core/sound';
 
 const step = (moves: string, fen?: string) => { const m = moves.split(' '); return soundFor(replay(m.slice(0, -1), fen), replay(m, fen)); };
 describe('Töne', () => {
@@ -12,6 +12,13 @@ describe('Töne', () => {
     expect(step('e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 e1g1')).toBe('move'); // Rochade
     expect(step('a7a8q', '8/P7/8/8/8/2k5/8/K7 w - - 0 1')).toBe('move');
     expect(step('a7a8n', '8/P7/8/8/8/2k5/8/K7 w - - 0 1')).toBe('move');
+  });
+  it('kennt den Ton schon beim Loslassen', () => {
+    for (const moves of ['e2e4', 'e2e4 d7d5 e4d5', 'e2e4 e7e5 d1h5 b8c6 h5f7', 'e2e4 a7a6 e4e5 d7d5 e5d6', 'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 e1g1']) {
+      const m = moves.split(' '), u = m.at(-1)!;
+      expect(soundOf(replay(m.slice(0, -1)), u.slice(0, 2), u.slice(2, 4))).toEqual({ kind: step(moves), fen: replay(m).fen });
+    }
+    expect(soundOf(replay([], '8/P7/8/8/8/2k5/8/K7 w - - 0 1'), 'a7', 'a8')).toBeNull();
   });
   it('bleibt still bei Zurück, Sprüngen und gleicher Stellung', () => {
     const at = (m: string) => replay(m ? m.split(' ') : []);

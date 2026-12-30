@@ -19,6 +19,15 @@ export function soundFor(prev: Snapshot, next: Snapshot): Sound | null {
   return next.check ? 'check' : next.pos.board.occupied.size() < prev.pos.board.occupied.size() ? 'capture' : 'move';
 }
 
+/** Ton für einen eigenen Zug, noch bevor die Seite ihn zeigt. `fen` ist die Stellung danach. Umwandlungen warten auf die Wahl der Figur. */
+export function soundOf(snap: Snapshot, a: string, b: string): { kind: Sound; fen: string } | null {
+  const from = parseSquare(a)!, to = parseSquare(b)!, piece = snap.pos.board.get(from);
+  if (!piece || (piece.role === 'pawn' && (b[1] === '1' || b[1] === '8'))) return null;
+  const p = snap.pos.clone(), count = p.board.occupied.size();
+  p.play({ from, to });
+  return { kind: p.isCheck() ? 'check' : p.board.occupied.size() < count ? 'capture' : 'move', fen: makeFen(p.toSetup()) };
+}
+
 /** Regler 0 bis 100 in Verstärkung. Das Quadrat klingt für das Ohr gleichmäßig. */
 export const gainFor = (volume: number) => (Math.min(100, Math.max(0, volume)) / 100) ** 2;
 
