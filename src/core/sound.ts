@@ -49,7 +49,7 @@ export function samples(kind: Sound | Effect, rate: number): Float32Array<ArrayB
       out[i] += volume * Math.min(1, t * 200) * Math.exp(-t * 11) * (Math.sin(2 * Math.PI * pitch * t) + 0.25 * Math.sin(4 * Math.PI * pitch * t));
   };
   if (kind === 'move') knock(0, 230, 0.6);
-  if (kind === 'capture') { knock(0, 330, 0.55); knock(0.055, 150, 0.75); }
+  if (kind === 'capture') { knock(0, 170, 0.75); knock(0.045, 330, 0.4); } // Der kräftige Schlag zuerst, sonst wirkt der Ton verspätet
   if (kind === 'check') { knock(0, 230, 0.45); bell(0.03, 587, 0.2); bell(0.12, 880, 0.2); }
   const melody = (gap: number, volume: number, ...pitches: number[]) => pitches.forEach((p, i) => bell(i * gap, p, volume));
   if (kind === 'right') melody(0.09, 0.24, 659, 988);

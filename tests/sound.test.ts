@@ -31,6 +31,12 @@ describe('Töne', () => {
   it('rechnet den Regler in Verstärkung um', () => {
     expect([0, 50, 100].map(gainFor)).toEqual([0, 0.25, 1]); expect(gainFor(250)).toBe(1); expect(gainFor(-5)).toBe(0);
   });
+  it('ist bei Zügen sofort am lautesten', () => {
+    for (const kind of ['move', 'capture', 'check'] as Sound[]) {
+      const s = samples(kind, 48000), abs = s.map(Math.abs), peak = Math.max(...abs);
+      expect(abs.indexOf(peak) / 48).toBeLessThan(5);
+    }
+  });
   it('ist kurz, hörbar, übersteuert nicht und endet weich', () => {
     for (const kind of Object.keys(LENGTH) as (Sound | Effect)[]) for (const rate of [44100, 48000]) {
       const s = samples(kind, rate), peak = s.reduce((a, x) => Math.max(a, Math.abs(x)), 0);
