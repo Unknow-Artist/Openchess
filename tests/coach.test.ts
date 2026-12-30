@@ -1,8 +1,10 @@
 import { Chess } from 'chessops/chess';
 import { parseFen } from 'chessops/fen';
+import { makeSquare } from 'chessops/util';
 import { afterAll, describe, expect, it } from 'vitest';
 import { botById, coachId, estimateElo } from '../src/core/bots';
 import { describeFlaw, diagnose, explainMistake, gain, isBlunder, motifOf, needsSecondLook, tipFor } from '../src/core/coach';
+import { tacticPuzzles } from '../src/core/puzzles';
 import { isLegal, replay } from '../src/core/rules';
 import { judge } from '../src/core/uci';
 import { Engine } from '../src/main/engine';
@@ -44,6 +46,44 @@ describe('Erklärungen', () => {
     const d = say('r5k1/2r2pp1/2n4p/3p4/p2P4/2PB4/1PK2P1P/R3R3 w - - 4 28', 'd3b5 c6d4 c2d1 d4b5');
     expect(d[0]).toContain('Dein Bauer auf c3 ist gefesselt und kann d4 nicht wirklich decken');
     for (const t of [...s, ...p, ...d]) { expect(t).not.toMatch(/undefined|null|  /); console.log(t); }
+  });
+  const from = (fen: string, moves: string[]) => { const p = at(fen), line = an({ pv: moves.slice(1) }), f = diagnose(p, moves[0], line, an({})); return { f, all: [explainMistake(p, moves[0], line, an({})).text, describeFlaw(f, true, 'Nora'), describeFlaw(f, false, 'Coach')] }; };
+  it('Abzug auf die Dame und Abzugsschach', () => {
+    // Der Läufer zieht mit Schach weg, dahinter greift die Dame die Dame an
+    const a = from('r4rk1/pp3ppp/8/3q4/8/3B4/PP3PPP/3QR1K1 b - - 0 1', ['a7a6', 'd3h7', 'g8h7', 'd1d5']);
+    expect(a.all[0]).toContain('Lxh7+ ist ein Abzug: Mein Läufer gibt die Linie frei, und meine Dame auf d1 greift deine Dame auf d5 an');
+    // Der Springer gibt die e-Linie frei: Schach vom Turm, dann fällt die Dame
+    const b = from('4k3/pp6/8/1q6/4N3/8/PP3PPP/4R1K1 b - - 0 1', ['a7a6', 'e4c3', 'e8f7', 'c3b5']);
+    expect(b.f).toMatchObject({ kind: 'discovered', prey: { role: 'queen' } }); expect(b.all[0]).toContain('mein Turm auf e1 gibt Schach. Während du darauf reagierst, schlage ich deine Dame auf b5');
+    // Dieselbe Linie, aber nichts wird geschlagen: kein Abzug
+    expect(from('4k3/pp6/8/1q6/4N3/8/PP3PPP/4R1K1 b - - 0 1', ['a7a6', 'e4c3', 'e8f7', 'a2a3']).f.kind).not.toBe('discovered');
+    for (const t of [...a.all, ...b.all]) { expect(t).not.toMatch(/undefined|null|  /); console.log(t); }
+  });
+  it('Grundreihenmatt nur, wenn die eigenen Bauern den Weg versperren', () => {
+    const say = (fen: string, mv: string) => { const m = g(mv); return explainMistake(at(fen), m[0], an({ mate: 1, pv: m.slice(1) }), an({})).text; };
+    expect(say('6k1/pp3ppp/8/8/8/8/PP3PPP/4R1K1 b - - 0 1', 'a7a6 e1e8')).toContain('auf der Grundreihe matt. Deine eigenen Bauern versperren');
+    // Hier hält ein zweiter Turm den König unten, nicht die Bauern
+    expect(say('6k1/1R6/p7/8/8/8/PP3PPP/4R1K1 b - - 0 1', 'a6a5 e1e8')).not.toContain('Grundreihe');
+    expect(explainMistake(at('6k1/pp3ppp/8/8/8/8/PP3PPP/4R1K1 w - - 0 1'), 'a2a3', an({ pv: ['a7a6'] }), an({ mate: 1, pv: ['e1e8'] })).text).toContain('Meine eigenen Bauern');
+    expect(tipFor(at('6k1/pp3ppp/8/8/8/8/PP3PPP/4R1K1 w - - 0 1'), an({ mate: 1, best: 'e1e8', pv: ['e1e8'] })).text).toContain('eingesperrt');
+    expect(tipFor(at('6k1/pp3ppp/8/8/8/8/PP3PPP/4R1K1 b - - 0 1'), an({ best: 'a7a6', pv: ['a7a6'], threat: 'e1e8', threatPv: ['e1e8'] })).text).toContain('Wie gibst du ihm Luft?');
+  });
+  it('erkennt beide Motive in echten Rätseln', () => {
+    const run = (motif: number) => [0, 1, 2].flatMap(l => tacticPuzzles(motif, l)).map(p => { const k = Number(p.themes.find(t => /^mateIn/.test(t))?.at(-1) ?? 0), pos = at(p.fen); return { p, f: diagnose(pos, p.moves[0], an({ pv: p.moves.slice(1), mate: k ? (pos.turn === 'white' ? -k : k) : null }), an({})) }; });
+    expect(run(3).filter(x => x.f.kind === 'discovered').length).toBeGreaterThanOrEqual(18);
+    expect(run(5).every(x => x.f.kind === 'mated' && x.f.backRank)).toBe(true);
+    let plans = 0, tips = 0;
+    for (const { p } of run(3)) {
+      const s = replay(p.moves.slice(0, 1), p.fen), tip = tipFor(s.pos, an({ best: p.moves[1], pv: p.moves.slice(1) })); if (tip.title.includes('Abzug')) { tips++; expect(tip.title + tip.text).not.toContain(p.moves[1].slice(2, 4)); }
+      const f = s.fen.split(' '); f[1] = f[1] === 'w' ? 'b' : 'w'; f[3] = '-';
+      if (s.check) continue;
+      let mine; try { mine = at(f.join(' ')); } catch { continue; /* mit der falschen Seite am Zug nicht erlaubt */ }
+      // Ein ruhiger Zug ohne Schlagen und Schach, damit nur die Drohung zählt
+      const quiet = [...mine.allDests()].flatMap(([a, to]) => [...to].filter(b => !mine.board.occupied.has(b)).map(b => makeSquare(a) + makeSquare(b)))[0];
+      const t = tipFor(mine, an({ best: quiet, pv: [quiet], threat: p.moves[1], threatPv: p.moves.slice(1) }));
+      if (t.title.includes('plane einen Abzug')) { plans++; expect(t.text).not.toMatch(/undefined|null/); if (plans < 3) console.log('Abzug-Warnung:', t.text); }
+    }
+    console.log('Abzüge: Tipps', tips, 'Warnungen', plans); expect(tips).toBeGreaterThanOrEqual(18); expect(plans).toBeGreaterThan(0);
   });
   it('nennt kein Motiv ohne Materialgewinn', () => {
     expect(motifOf(replay(g('e2e4 e7e5 g1f3 b8c6')).pos, g('f1b5 a7a6 b5c6 d7c6'))).toBeNull();

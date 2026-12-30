@@ -133,7 +133,7 @@ function PlayOut({ fen, bot: botId, goal, task, seconds, title, kind, onDone, fi
 }
 
 interface Mistake { game: GameRecord; prior: string[]; before: Analysis; m: ReviewedMove }
-const TACTIC = new Set<Flaw['kind']>(['fork', 'skewer', 'pin', 'pinnedDefender', 'mated', 'missedMate', 'missedMaterial', 'material']);
+const TACTIC = new Set<Flaw['kind']>(['fork', 'skewer', 'discovered', 'pin', 'pinnedDefender', 'mated', 'missedMate', 'missedMaterial', 'material']);
 /** Sucht deine letzten Fehler. Fehlende Bewertungen werden berechnet und gespeichert. */
 async function findMistakes(opening: boolean, tactic: boolean, live: () => boolean, progress: (t: string) => void): Promise<{ games: number; list: Mistake[] }> {
   const games = (await window.api.listGames()).filter(g => g.result && g.moves.length >= 10).slice(0, 5), list: Mistake[] = [];

@@ -18,6 +18,7 @@ export const GROUPS: Group[] = [
   { title: 'Doppelangriffe zugelassen', kinds: ['fork'], tip: 'Achte auf Springer und Dame: Können sie zwei deiner Figuren zugleich angreifen?', practice: { type: 'tactic', motif: 0 } },
   { title: 'Fesselungen übersehen', kinds: ['pin', 'pinnedDefender'], tip: 'Vorsicht, wenn König oder Dame hinter einer anderen Figur auf derselben Linie stehen.', practice: { type: 'tactic', motif: 1 } },
   { title: 'Spieße übersehen', kinds: ['skewer'], tip: 'Stell wertvolle Figuren nicht hintereinander auf eine offene Linie.', practice: { type: 'tactic', motif: 2 } },
+  { title: 'Abzüge übersehen', kinds: ['discovered'], tip: 'Achte auf Läufer, Türme und Damen, die nur von einer eigenen Figur verdeckt werden.', practice: { type: 'tactic', motif: 3 } },
   { title: 'Matt nicht kommen sehen', kinds: ['mated'], tip: 'Prüfe bei jedem Zug des Gegners zuerst, welche Schachs er danach hat.', practice: { type: 'mate' } },
   { title: 'Eigenes Matt übersehen', kinds: ['missedMate'], tip: 'Schau dir vor jedem Zug alle Schachs an, die du geben kannst.', practice: { type: 'mate' } },
   { title: 'Materialgewinn ausgelassen', kinds: ['missedMaterial'], tip: 'Such erst nach Schachs und Schlagzügen, bevor du ruhig weiterspielst.', practice: { type: 'tactic', motif: 6 } },

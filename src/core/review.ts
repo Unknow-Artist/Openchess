@@ -17,7 +17,7 @@ export interface Side { accuracy: number | null; ungenau: number; fehler: number
 export interface Review { moves: ReviewedMove[]; you: Side; bot: Side; moments: ReviewedMove[]; pattern: string | null }
 
 const PATTERN: Partial<Record<Flaw['kind'], string>> = {
-  hanging: 'Figuren ungedeckt gelassen', trade: 'ungünstige Tausche zugelassen', outnumbered: 'zu wenig verteidigt', fork: 'Doppelangriffe zugelassen', skewer: 'Spieße zugelassen', pin: 'Fesselungen zugelassen', pinnedDefender: 'einer gefesselten Figur die Deckung überlassen',
+  hanging: 'Figuren ungedeckt gelassen', trade: 'ungünstige Tausche zugelassen', outnumbered: 'zu wenig verteidigt', fork: 'Doppelangriffe zugelassen', skewer: 'Spieße zugelassen', discovered: 'Abzüge zugelassen', pin: 'Fesselungen zugelassen', pinnedDefender: 'einer gefesselten Figur die Deckung überlassen',
   mated: 'Mattangriffe übersehen', missedMate: 'ein Matt ausgelassen', missedMaterial: 'Materialgewinn ausgelassen', material: 'Material in mehreren Zügen verloren',
 };
 
