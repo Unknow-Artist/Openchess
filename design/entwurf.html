@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Openchess Entwurf</title>
+<style>
+:root{--bg:#F1F3F8;--surface:#fff;--raise:#E4E8F2;--ink:#171B2B;--soft:#5A6178;--act:#3558F5;--on-act:#fff;--coach:#FFC940;--good:#117A55;--bad:#C2361B;--sq-l:#EAEEF8;--sq-d:#7D94D1;--dark:#171B2B;--blue:#3558F5;--lilac:#BBAAFF;--coral:#FF7F61;--mint:#55D8A9;color-scheme:light}
+[data-theme=dark]{--bg:#10131E;--surface:#1B2031;--raise:#2A3148;--ink:#F2F4FB;--soft:#A3ABC4;--act:#93A9FF;--on-act:#10131E;--good:#62DDB1;--bad:#FF9079;--sq-l:#DCE3F5;--sq-d:#6A82C4;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;min-height:100vh}
+h1,h2,p,ol,ul{margin:0}ol,ul{list-style:none;padding:0}
+h1,h2,.elo{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif}
+h1{font-size:40px;line-height:1.1;font-weight:700;letter-spacing:-.025em;text-wrap:balance}
+h2{font-size:20px;line-height:1.3;font-weight:650;letter-spacing:-.01em}
+.soft{color:var(--soft)}.small{font-size:14px}.good{color:var(--good)}.bad{color:var(--bad)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:3px solid var(--coach);outline-offset:3px}
+[hidden]{display:none!important}
+main{padding:28px 32px 40px}
+.screen{display:none;max-width:1180px;margin:auto}.screen.on{display:block;animation:in .25s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+.top{display:flex;gap:8px;max-width:1180px;margin:0 auto 24px}
+.split{display:grid;grid-template-columns:minmax(0,min(640px,calc(100vh - 210px))) minmax(300px,1fr);gap:40px;align-items:start}
+.pick{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:32px;align-items:start}
+.side{display:flex;flex-direction:column;gap:16px;min-width:0}
+.panel{background:var(--surface);border-radius:20px;padding:24px}
+.head{margin-bottom:28px;display:grid;gap:8px}.head p{max-width:75ch}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.b{padding:10px 18px;border-radius:12px;background:var(--raise);font-weight:600;transition:transform .12s,background .15s}
+.b:hover{background:color-mix(in srgb,var(--raise),var(--ink) 12%)}.b:active{transform:scale(.97)}
+.b.p,.b[aria-pressed=true]{background:var(--act);color:var(--on-act)}
+.b.p:hover{background:color-mix(in srgb,var(--act),var(--ink) 18%)}
+.b:disabled{opacity:.45;cursor:default;transform:none}
+#fight{padding:14px 18px;font-size:18px;position:sticky;bottom:16px;z-index:2;box-shadow:0 0 0 8px var(--surface)}
+
+/* Coach spricht immer auf Gelb, Warnungen auf Koralle */
+.coach{background:var(--coach);color:var(--dark)}.coach.warn{background:var(--coral)}
+.coach .soft,.coach .good,.coach .bad{color:inherit}
+.coach .b{background:rgb(23 27 43/.12);color:var(--dark)}.coach .b:hover{background:rgb(23 27 43/.2)}
+.coach .b.p{background:var(--dark);color:#fff}.coach .b.p:hover{background:#2E354F}
+.coach :focus-visible{outline-color:var(--dark)}
+.remember{margin-top:14px;padding-top:14px;border-top:2px solid rgb(23 27 43/.15)}
+.hints{margin:12px 0 16px}.hints li{padding:10px 0;border-top:2px solid rgb(23 27 43/.12)}.hints b{display:block;font-size:14px}
+
+/* Brett */
+.player{display:flex;justify-content:space-between;padding:8px 2px}
+.board{position:relative;width:100%;aspect-ratio:1;border-radius:14px;overflow:hidden;display:grid;grid-template:repeat(8,minmax(0,1fr))/repeat(8,minmax(0,1fr));container-type:inline-size;user-select:none}
+.sq{position:relative;display:grid;place-items:center;background:var(--sq-l);padding:0;min-width:0;min-height:0}
+.sq:focus-visible{outline-offset:-4px;z-index:1}
+.sq.d{background:var(--sq-d)}
+.sq.hl::before{content:"";position:absolute;inset:0;background:var(--coach);opacity:.72}
+.sq i{position:absolute;font:650 max(10px,1.8cqw)/1 "Segoe UI Variable Text","Segoe UI",sans-serif;color:var(--dark);opacity:.6}
+.sq .f{right:6%;bottom:5%}.sq .r{left:6%;top:5%}
+.mini{border-radius:12px}.mini i{display:none}
+.pc{position:relative;width:88%;height:88%;display:block}
+.pc svg,.glyph svg{width:100%;height:100%;display:block}
+.pc.w,.glyph{color:#fff;--detail:#171B2B}
+.pc.w svg{stroke:#171B2B;stroke-width:1.8;stroke-linejoin:round}
+.pc.k{color:#171B2B;--detail:#fff}
+button.sq:hover .pc{transform:scale(1.06)}.sq .pc{transition:transform .12s}
+.board>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.evalrow{display:grid;grid-template-columns:12px minmax(0,1fr);gap:12px}
+.eval{border-radius:6px;background:#171B2B;box-shadow:0 0 0 1px var(--raise);display:flex;align-items:flex-end;overflow:hidden}
+.eval span{width:100%;background:#fff;transition:height .3s}
+.moves{display:grid;grid-template-columns:32px 1fr 1fr;gap:2px 8px;font-variant-numeric:tabular-nums}
+.moves>*{padding:4px 10px;border-radius:8px;text-align:left}.moves .n{color:var(--soft);padding-left:0}
+.moves button:hover{background:var(--raise)}
+.moves .cur,.moves .cur:hover{background:var(--coach);color:var(--dark);font-weight:650}
+.rows>li{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center;padding:12px 0}
+.rows>li:first-child{padding-top:0}.rows>li:last-child{padding-bottom:0}
+
+/* Hauptmenü und Kacheln */
+.menu{max-width:1080px;min-height:calc(100vh - 68px);margin:auto;display:flex;flex-direction:column;justify-content:center;gap:28px}
+.intro{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 40px}
+.menu h1{font-size:clamp(52px,9vw,104px);line-height:.95;letter-spacing:-.05em;margin-left:-.04em}
+.quip{font-size:18px;color:var(--soft);max-width:32ch;min-height:3em;display:flex;align-items:end}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(196px,auto)) auto;gap:14px}
+.tile{position:relative;overflow:hidden;border-radius:24px;padding:22px 24px;text-align:left;display:flex;flex-direction:column;justify-content:flex-start;gap:4px;background:var(--c);color:var(--dark);transition:transform .18s ease-out}
+.tile:hover{transform:translateY(-4px)}.tile:active{transform:scale(.985)}
+.tile h2{font-size:26px;line-height:1.15;letter-spacing:-.02em}
+.tile>span:not(.art),.tile h2{position:relative;z-index:1}
+.tile .art{position:absolute;z-index:0;right:-6%;bottom:-16%;width:150px;height:150px;color:var(--a);--detail:var(--c);transition:transform .25s ease-out}
+.tile .art svg{width:100%;height:100%;display:block}
+.tile:hover .art{transform:translateY(-10px) rotate(-4deg)}
+.tabs .art{pointer-events:none}
+.t-bots{--c:var(--blue);--a:#fff;grid-area:span 2/span 2;color:#fff}.t-bots h2{font-size:44px}
+.t-bots .txt{max-width:24ch;font-size:18px}
+.t-bots .art{width:min(300px,64%);height:auto;aspect-ratio:1;right:-5%;bottom:12%;opacity:.96}
+.hit{text-align:left;padding:0}.hit::after{content:"";position:absolute;inset:0;z-index:1;border-radius:24px}
+.quick{position:relative;z-index:2;margin-top:auto;display:flex;flex-wrap:wrap;gap:8px}
+.quick button{padding:10px 16px;border-radius:12px;background:#fff;color:#171B2B;font-weight:650;font-variant-numeric:tabular-nums}
+.quick button:hover{background:var(--coach)}
+.t-coach{--c:var(--coach);--a:#171B2B;grid-column:span 2}.t-coach .txt{max-width:26ch}.t-coach .art{width:180px;height:180px;right:1%}
+.t-raetselwahl{--c:var(--lilac);--a:#171B2B}.t-taktik{--c:var(--coral);--a:#171B2B}
+.t-raetselwahl .art,.t-taktik .art{width:132px;height:132px;bottom:-9%;right:1%}
+.t-lernen{--c:var(--mint);--a:#171B2B}.t-zuletzt{--c:var(--surface);--a:var(--raise);color:var(--ink)}
+.t-lernen,.t-zuletzt{grid-column:span 2;padding-right:150px!important}.t-lernen .art,.t-zuletzt .art{bottom:-48%;right:2%}
+.theme{align-self:flex-start;color:var(--soft);font-size:14px;padding:6px 0}.theme:hover{color:var(--ink)}
+.daily{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.daily .tile{--c:var(--lilac);--a:#171B2B;min-height:340px}.daily .art{width:210px;height:210px;right:-4%;bottom:-7%}
+.daily .state{margin-top:10px;font-weight:650}
+.daily .done{--c:var(--mint)}
+
+/* Bauernweg */
+.trailpage{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:28px;align-items:start}
+.trailhead{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:20px}.trailhead .head{margin:0}
+.k-puzzle{--c:var(--lilac)}.k-learn{--c:var(--mint)}
+.map{position:relative;height:calc(100vh - 220px);min-height:440px;overflow-y:auto;border-radius:24px;background:color-mix(in srgb,var(--c) 16%,var(--bg));scrollbar-width:thin}
+[data-theme=light] .map{background:color-mix(in srgb,var(--c) 38%,var(--bg))}
+.world{position:relative;overflow:hidden}
+.floor{position:absolute;inset:0;width:100%;height:100%;color:var(--c);opacity:.09}[data-theme=light] .floor{opacity:.35}
+.step{position:absolute;width:112px;height:86px;margin-left:-56px;transition:transform .15s}
+.step>svg{width:100%;height:100%;display:block;overflow:visible}
+.step .face{fill:var(--f);stroke:var(--f)}.step .edge{fill:var(--e);stroke:var(--e)}
+.step{--f:color-mix(in srgb,var(--c) 24%,var(--raise));--e:color-mix(in srgb,var(--c) 12%,var(--bg));color:var(--soft)}
+[data-theme=light] .step{--f:#fff;--e:color-mix(in srgb,var(--c) 55%,#7A8099)}
+[data-theme=light] .step.goal:not(.done) .stand{color:color-mix(in srgb,var(--c) 45%,#fff)}[data-theme=light] .step.goal:not(.done) .stand svg{stroke:#5A6178}
+[data-theme] .step.done{--f:var(--c);--e:color-mix(in srgb,var(--c) 62%,#171B2B);color:#171B2B}
+[data-theme] .step.cur{--f:var(--coach);--e:#B9851A;color:#171B2B}
+.step b{position:absolute;left:0;right:0;top:20px;text-align:center;font:750 24px/1.25 "Segoe UI Variable Display","Segoe UI",sans-serif;letter-spacing:-.02em}
+.step:hover{transform:translateY(-5px)}
+.step:focus-visible{outline:0}.step:focus-visible .face,.step[aria-pressed=true] .face{stroke:var(--ink)}
+.step[aria-pressed=true] .face{stroke:var(--ink);stroke-width:5;paint-order:stroke}
+.step .stand{position:absolute;left:50%;bottom:36px;width:76px;height:76px;margin-left:-38px;color:#fff;--detail:#171B2B;pointer-events:none}
+.stand svg{width:100%;height:100%;stroke:#171B2B;stroke-width:1.8;stroke-linejoin:round;overflow:visible}
+.step.goal:not(.done) .stand{color:color-mix(in srgb,var(--c) 34%,var(--bg))}.step.goal:not(.done) .stand svg{stroke:color-mix(in srgb,var(--c) 60%,var(--bg))}
+.step.cur .stand{animation:hop 1.8s ease-in-out infinite}
+@keyframes hop{0%,60%,100%{transform:none}30%{transform:translateY(-9px)}}
+.sign{position:absolute;width:210px;margin-left:-105px;text-align:center;pointer-events:none}
+.sign .statue{width:118px;height:118px;margin:auto;color:var(--c);--detail:var(--bg)}.sign.later .statue{color:color-mix(in srgb,var(--c) 40%,var(--bg))}
+[data-theme=light] .sign .statue{color:#171B2B}[data-theme=light] .sign.later .statue{color:color-mix(in srgb,#171B2B 45%,var(--c))}
+.sign svg{width:100%;height:100%;display:block}
+.deco{position:absolute;width:170px;margin-left:-85px;pointer-events:none;--detail:#fff}.deco svg{width:100%;display:block;overflow:visible}
+.meter{height:12px;border-radius:6px;background:var(--raise);overflow:hidden;margin:14px 0 18px}.meter span{display:block;height:100%;border-radius:6px;background:var(--c);transition:width .3s}
+.ranks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;font-size:14px}
+.ranks span span{display:block;width:52px;height:52px;margin:0 auto 4px;padding:7px;border-radius:14px;background:var(--raise);color:var(--soft);--detail:var(--raise)}
+.ranks .got span{background:var(--c);color:#171B2B;--detail:var(--c)}.ranks svg{width:100%;height:100%}
+.picked{background:var(--c);color:#171B2B}.picked .soft{color:inherit}.picked .b{background:#171B2B;color:#fff;margin-top:16px;width:100%;padding:13px}
+.picked .b:hover{background:#2E354F}
+.pips{display:flex;gap:6px;margin-top:12px}.pips i{flex:1;height:8px;border-radius:4px;background:rgb(23 27 43/.2)}.pips i.on{background:#171B2B}
+.today{display:grid;gap:4px;margin:10px -10px -10px}
+.today button{display:grid;grid-template-columns:40px 1fr auto;gap:12px;align-items:center;text-align:left;padding:7px 10px;border-radius:12px;line-height:1.3}
+.today button:hover{background:var(--raise)}.today .glyph{width:40px;height:40px;padding:5px;border-radius:10px;background:var(--lilac);color:#171B2B;--detail:var(--lilac)}
+.list .path button{grid-template-columns:34px 100px 1fr auto}.list .path .now,.list .path .now:hover{background:var(--c)}
+.path [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--c)}
+
+/* Gegner */
+#foes{display:grid;gap:4px}
+.colors{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.colors button{display:grid;justify-items:center;gap:4px;padding:10px 6px 8px;border-radius:14px;background:var(--raise);font-size:14px;font-weight:600}
+.colors button[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--act)}
+.colors .ic{width:44px;height:44px;border-radius:10px;padding:5px;display:block;background:var(--sq-d)}
+.colors .ic svg{width:100%;height:100%;display:block}
+.colors .w{color:#fff}.colors .k{color:#171B2B;background:var(--sq-l)}
+.colors .q{background:linear-gradient(90deg,var(--sq-d) 50%,var(--sq-l) 50%);font:700 26px/34px "Segoe UI Variable Display","Segoe UI",sans-serif;text-align:center;color:#171B2B}
+details.opt{background:var(--raise);border-radius:14px}
+.opt summary{list-style:none;cursor:pointer;padding:12px 16px;display:flex;align-items:center;gap:10px;border-radius:14px;font-weight:600}
+.opt summary::-webkit-details-marker{display:none}
+.opt summary .val{margin-left:auto;color:var(--act)}
+.opt summary::after{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);transition:transform .15s}
+.opt[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.opt .in{padding:0 12px 12px}
+.times{display:grid;grid-template-columns:58px repeat(3,1fr);gap:6px;align-items:center;font-size:14px}
+.times .cat{color:var(--soft)}.times .c2{grid-column:2}
+.times button,.preset button{padding:8px 4px;border-radius:10px;background:var(--surface);font-weight:600;font-variant-numeric:tabular-nums}
+.times .all{grid-column:1/-1}
+.times button:hover,.preset button:hover{background:color-mix(in srgb,var(--surface),var(--ink) 12%)}
+.times button[aria-pressed=true],.preset button[aria-pressed=true]{background:var(--act);color:var(--on-act)}
+.preset{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-size:14px;margin-bottom:8px}
+.sw{width:100%;display:grid;grid-template-columns:1fr 44px;gap:12px;align-items:center;text-align:left;padding:7px 4px;border-radius:8px}
+.sw::after{content:"";height:26px;border-radius:13px;background:radial-gradient(circle at 13px 13px,#fff 9px,transparent 9.500px) no-repeat,color-mix(in srgb,var(--surface),var(--ink) 28%);transition:background-position .15s,background-color .15s}
+.sw[aria-checked=true]::after{background-position:18px 0,0 0;background-color:var(--blue)}
+.clock{font:700 22px/1.2 "Segoe UI Variable Display","Segoe UI",sans-serif;font-variant-numeric:tabular-nums;background:var(--surface);border-radius:8px;padding:2px 10px}
+.clock.run{background:var(--ink);color:var(--bg)}
+.player{align-items:center;gap:12px}.player strong{margin-right:auto}
+.noeval{grid-template-columns:minmax(0,1fr)}.noeval .eval{display:none}
+.badge{position:absolute;right:4%;top:4%;padding:.1em .35em;border-radius:6px;background:var(--coral);color:#171B2B;font:750 max(11px,2.6cqw)/1.2 "Segoe UI",sans-serif;z-index:1}
+.chat{background:var(--blue);color:#fff;border-radius:20px 20px 20px 6px;padding:14px 20px}
+.foe{width:100%;display:grid;grid-template-columns:56px 1fr auto;gap:18px;align-items:center;text-align:left;padding:10px 20px 10px 10px;border-radius:18px;transition:background .15s}
+.foe:hover{background:var(--surface)}.foe[aria-pressed=true]{background:var(--surface);box-shadow:inset 0 0 0 3px var(--act)}
+.glyph{width:56px;height:56px;padding:7px;border-radius:14px;background:var(--blue);display:block}
+.coachfoe,.coachfoe:hover,.coachfoe[aria-pressed=true]{background:var(--coach);color:var(--dark);margin-bottom:14px;padding-block:18px;padding-left:18px}
+.coachfoe .soft{color:inherit}.coachfoe .glyph{background:var(--dark)}
+.coachfoe[aria-pressed=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--coach)}
+.elo{font-variant-numeric:tabular-nums;font-weight:700;font-size:24px;letter-spacing:-.02em}
+.checks{display:grid;gap:8px;margin-top:12px}.checks li{padding-left:26px;position:relative}.checks li::before{content:"✓";position:absolute;left:0;color:var(--good);font-weight:700}
+fieldset{border:0;padding:0;margin:0}legend{font-size:14px;color:var(--soft);padding:0 0 8px}
+fieldset .b{padding:8px 14px}
+
+.game{display:grid;grid-template-columns:132px 1fr auto;gap:24px;align-items:center;padding:16px 24px 16px 16px;background:var(--surface);border-radius:20px;margin-bottom:12px}
+.themes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:28px}
+.unit{display:grid;grid-template-columns:minmax(150px,260px) 1fr;gap:16px 40px;padding:24px;background:var(--surface);border-radius:24px;margin-bottom:14px}
+.unit h2{font-size:24px}
+.path{display:grid;gap:4px}
+.path button{width:100%;display:grid;grid-template-columns:110px 1fr auto;gap:12px;text-align:left;padding:11px 16px;border-radius:12px}
+.path button:hover{background:var(--raise)}
+.path .now,.path .now:hover{background:var(--mint);color:var(--dark);font-weight:650}.path .now .soft{color:inherit}
+@media(max-width:1000px){main{padding:20px}.trailpage{grid-template-columns:minmax(0,1fr)}.map{height:60vh}.split,.pick,.unit{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.tabs{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:minmax(150px,auto)}.t-bots{grid-area:span 1/span 2;min-height:270px}.t-bots .art{width:210px}.t-raetselwahl .art,.t-taktik .art{width:104px;height:104px}.daily{grid-template-columns:minmax(0,1fr)}.daily .tile{min-height:170px}h1{font-size:32px}.intro{display:grid}.quip{align-items:start}}
+@media(max-width:560px){.game{grid-template-columns:80px 1fr;padding-right:16px}.game .btns{grid-column:1/-1}.path button{grid-template-columns:80px 1fr auto}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}.tile:hover,.tile:hover .art{transform:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="p-p" viewBox="0 0 45 45"><path d="M18 21h9c0 6 2 10 5 14H13c3-4 5-8 5-14Z"/><circle cx="22.5" cy="14" r="7"/><rect x="10" y="34" width="25" height="7" rx="3"/></symbol>
+<symbol id="p-r" viewBox="0 0 45 45"><path d="M11 8h6v4h3V8h5v4h3V8h6v9l-4 4v10l3 4H12l3-4V21l-4-4Z"/><rect x="9" y="34" width="27" height="7" rx="3"/></symbol>
+<symbol id="p-b" viewBox="0 0 45 45"><path d="M22.5 9c6 4 9 9 9 14 0 4-2 6-4.500 7.500L30 35H15l3-4.500C15.500 29 13.500 27 13.500 23c0-5 3-10 9-14Z"/><circle cx="22.500" cy="7" r="3"/><path d="m25 15-5 7" fill="none" style="stroke:var(--detail)" stroke-width="2.400" stroke-linecap="round"/><rect x="10" y="34" width="25" height="7" rx="3"/></symbol>
+<symbol id="p-n" viewBox="0 0 45 45"><path d="M14 35c0-7 7-9 7-14-3 0-5 4-8 4s-6-3-4.500-6L15 10l1-6 5 4c8 0 14 7 14 16 0 5-1 8-1 11Z"/><circle cx="19" cy="14" r="1.700" style="fill:var(--detail);stroke:none"/><rect x="11" y="34" width="26" height="7" rx="3"/></symbol>
+<symbol id="p-q" viewBox="0 0 45 45"><path d="m7 13 7 8 3-12 5.500 11L28 9l3 12 7-8-5 18 1 4H11l1-4Z"/><circle cx="7" cy="12" r="2.800"/><circle cx="17" cy="8" r="2.800"/><circle cx="28" cy="8" r="2.800"/><circle cx="38" cy="12" r="2.800"/><rect x="9" y="34" width="27" height="7" rx="3"/></symbol>
+<symbol id="p-k" viewBox="0 0 45 45"><path d="M20.500 3h4v4h4v4h-4v10h-4V11h-4V7h4Z"/><path d="M22.500 18c4-5 14-4 14 3 0 5-4 8-5 14h-18c-1-6-5-9-5-14 0-7 10-8 14-3Z"/><rect x="9" y="34" width="27" height="7" rx="3"/></symbol>
+</defs></svg>
+<main>
+<nav class="top" id="top" aria-label="Zurück" hidden></nav>
+
+<section class="screen on" id="start"><div class="menu">
+  <div class="intro"><h1>Openchess</h1><p class="quip" id="quip"></p></div>
+  <nav class="tabs" id="tabs" aria-label="Hauptmenü"></nav>
+  <button class="theme" id="theme">Hell anzeigen</button>
+</div></section>
+
+<section class="screen" id="raetselwahl">
+<div class="k-puzzle" id="trail-puzzle">
+  <div class="trailhead"><div class="head"><h1>Rätselweg</h1><p class="soft">Acht Stufen, dann wird dein Bauer umgewandelt. Jede Stufe hat fünf Rätsel.</p></div><div class="btns choice" data-view><button class="b" aria-pressed="true" data-v="map">Weg</button><button class="b" aria-pressed="false" data-v="list">Liste</button></div></div>
+  <div class="trailpage"><div><div class="map" tabindex="-1"></div><div class="list" hidden></div></div>
+  <div class="side"><div class="panel picked" aria-live="polite"></div><div class="panel prog"></div><div class="panel"><h2>Tägliche Rätsel</h2><p class="soft small">Drei neue für den <span id="date"></span></p><div class="today" id="daily"></div></div></div></div>
+</div>
+</section>
+
+<section class="screen" id="raetsel" data-tab="raetselwahl"><div class="split">
+  <div class="board" id="dboard"></div>
+  <div class="side">
+    <div class="head" style="margin:0"><p class="soft" id="dlevel"></p><h1 id="dgoal"></h1><p class="soft">Du spielst Weiß. Klicke eine Figur an, dann das Zielfeld.</p></div>
+    <div class="panel" id="dtext" aria-live="polite"></div>
+    <div class="btns"><button class="b p" id="dnext" hidden>Nächstes Rätsel</button><button class="b" id="dhint">Hinweis geben</button><button class="b" id="dreset">Neu aufstellen</button><button class="b" data-go="raetselwahl">Zum Rätselweg</button></div>
+  </div>
+</div></section>
+
+<section class="screen" id="coach" data-tab="spielen"><div class="split">
+  <div><div class="player"><strong>Coach</strong><span class="soft" id="cstrength"></span></div>
+    <div class="board" id="cboard"></div>
+    <div class="player"><strong>Du</strong><span class="soft" id="cturn"></span></div></div>
+  <div class="side">
+    <div class="panel coach" id="ctext" aria-live="polite"></div>
+    <div class="btns"><button class="b" id="cundo">Zug zurück</button><button class="b" id="cnew">Von vorn</button></div>
+    <div class="panel"><div class="moves" id="cmoves"></div></div>
+  </div>
+</div></section>
+
+<section class="screen" id="spielen">
+  <div class="head"><h1>Mit wem möchtest du spielen?</h1><p class="soft">Der Coach hilft dir bei jedem Zug. Die sieben Bots darunter wollen gewinnen.</p></div>
+  <div class="pick"><div><div id="coachslot"></div><div id="foes"></div></div>
+  <div class="panel side" style="position:sticky;top:24px">
+    <div aria-live="polite" id="foeinfo"></div>
+    <fieldset><legend>Deine Farbe</legend><div class="colors choice"><button aria-pressed="true"><span class="ic w" id="icw"></span>Weiß</button><button aria-pressed="false"><span class="ic q" aria-hidden="true">?</span>Zufall</button><button aria-pressed="false"><span class="ic k" id="ick"></span>Schwarz</button></div></fieldset>
+    <fieldset id="fstrength" hidden><legend>So stark spielt der Coach</legend><div class="btns choice"><button class="b" aria-pressed="false">Leicht</button><button class="b" aria-pressed="true">Passend zu mir</button><button class="b" aria-pressed="false">Fordernd</button></div></fieldset>
+    <details class="opt" name="cfg" id="fclock"><summary>Bedenkzeit<span class="val" id="tval"></span></summary><div class="in times" id="times"></div></details>
+    <details class="opt" name="cfg" id="fhelp"><summary>Hilfen<span class="val" id="hval"></span></summary><div class="in"><div class="preset" id="preset"></div><div id="switches"></div></div></details>
+    <button class="b p" id="fight"></button>
+  </div></div>
+</section>
+
+<section class="screen" id="partie" data-tab="spielen"><div class="split">
+  <div><div class="player"><strong id="foename"></strong><span class="soft" id="foeelo"></span><span class="clock" id="clk1"></span></div>
+    <div class="evalrow" id="gevalrow"><div class="eval" role="img" aria-label="Weiß steht klar besser"><span style="height:85%"></span></div><div class="board" id="playboard"></div></div>
+    <div class="player"><strong>Du</strong><span class="soft" id="turn">Weiß am Zug</span><span class="clock run" id="clk0"></span></div></div>
+  <div class="side">
+    <div class="chat" id="chat"></div>
+    <div class="panel coach" id="feedback"><h2>4…h6 ist ein Patzer (??)</h2><p>Dein Gegner lässt eine Gabel zu.</p></div>
+    <div class="panel coach" id="gamecoach"><h2>Der Bauer h6 greift deinen Springer an</h2><p class="soft">Musst du zurückweichen, oder gibt es etwas Besseres?</p>
+      <ol class="hints" id="hints"></ol><button class="b p" id="hint">Hinweis geben</button></div>
+    <div class="panel" id="gameend" hidden><h2>Partie beendet</h2><p class="soft" style="margin-bottom:16px">Du hast aufgegeben. Die Partie liegt jetzt unter „Zuletzt gespielt“.</p><div class="btns"><button class="b p" data-game="0">Partie analysieren</button><button class="b" id="again">Nochmal spielen</button></div></div>
+    <div class="panel"><div class="moves"><span class="n">1</span><span>e4</span><span>e5</span><span class="n">2</span><span>Sf3</span><span>Sc6</span><span class="n">3</span><span>Lc4</span><span>Sf6</span><span class="n">4</span><span>Sg5</span><span class="cur">h6</span></div></div>
+    <div class="btns" id="gamebtns"><button class="b" id="takeback">Zug zurück</button><button class="b">Brett drehen</button><button class="b" id="resign">Aufgeben</button></div>
+  </div>
+</div></section>
+
+<section class="screen" id="zuletzt">
+  <div class="head"><h1>Zuletzt gespielt</h1><p class="soft">Du verlierst am häufigsten durch übersehene Doppelangriffe. <button data-go="taktik" style="text-decoration:underline;padding:0;color:var(--act)">Gabel üben</button></p></div>
+  <div class="themes choice" id="filter"><button class="b" aria-pressed="true" data-f="">Alle</button><button class="b" aria-pressed="false" data-f="Sieg">Siege</button><button class="b" aria-pressed="false" data-f="Niederlage">Niederlagen</button></div>
+  <div id="games"></div>
+</section>
+
+<section class="screen" id="analyse" data-tab="zuletzt"><div class="split">
+  <div><div class="player"><strong id="atitle"></strong><span class="soft" id="ares"></span></div>
+    <div class="evalrow"><div class="eval" role="img"><span id="fill"></span></div><div class="board" id="aboard"></div></div></div>
+  <div class="side">
+    <div class="btns"><button class="b" id="first" aria-label="Zum Anfang">Anfang</button><button class="b" id="prev">Zurück</button><button class="b" id="next">Weiter</button><button class="b p" id="key">Nächster Schlüsselmoment</button></div>
+    <div class="panel coach" id="atext" aria-live="polite"></div>
+    <div class="panel"><div class="moves" id="amoves"></div></div>
+  </div>
+</div></section>
+
+<section class="screen" id="taktik">
+  <div class="head"><h1>Taktik</h1><p class="soft">Wähle ein Motiv. Erst siehst du die Idee, dann übst du sie in echten Stellungen.</p></div>
+  <div class="themes" id="themes"></div>
+  <div class="split"><div class="board" id="tboard"></div>
+  <div class="side"><div class="panel coach" id="ttext" aria-live="polite"></div>
+    <div class="panel"><ul class="rows" id="tlevels"></ul></div></div></div>
+</section>
+
+<section class="screen" id="lernen">
+<div class="k-learn" id="trail-learn">
+  <div class="trailhead"><div class="head"><h1>Lernweg</h1><p class="soft">Lektionen, Rätsel und Partien gemischt. Springen darfst du jederzeit.</p></div><div class="btns choice" data-view><button class="b" aria-pressed="true" data-v="map">Weg</button><button class="b" aria-pressed="false" data-v="list">Liste</button></div></div>
+  <div class="trailpage"><div><div class="map" tabindex="-1"></div><div class="list" hidden></div></div>
+  <div class="side"><div class="panel picked" aria-live="polite"></div><div class="panel prog"></div></div></div>
+</div>
+</section>
+</main>
+<script>
+const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
+const svg=k=>`<svg viewBox="0 0 45 45" fill="currentColor" aria-hidden="true"><use href="#p-${k}"/></svg>`,G=Object.fromEntries([...'kqrbnp'].map(k=>[k,svg(k)])),N={k:'König',q:'Dame',r:'Turm',b:'Läufer',n:'Springer',p:'Bauer'};
+const START='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR';
+const grid=f=>f.split('/').map(r=>[...r.replace(/\d/g,n=>' '.repeat(n))]);
+const at=s=>[8-s[1],s.charCodeAt(0)-97];
+function play(g,m){const[a,b]=at(m),[c,d]=at(m.slice(2));g[c][d]=g[a][b];g[a][b]=' ';if('kK'.includes(g[c][d])&&Math.abs(d-b)===2){const x=d>b?7:0;g[c][(b+d)/2]=g[a][x];g[a][x]=' '}return g}
+function draw(el,g,{hl='',arrows='',threats='',click,flip}={}){
+  if(typeof g==='string')g=grid(g);
+  const marks=hl.split(' ');el.innerHTML='';
+  for(let i=0;i<64;i++){
+    const vr=i>>3,vf=i%8,r=flip?7-vr:vr,f=flip?7-vf:vf,id='abcdefgh'[f]+(8-r),p=g[r][f],s=document.createElement(click?'button':'div');
+    s.className='sq'+((r+f)%2?' d':'')+(marks.includes(id)?' hl':'');s.dataset.sq=id;
+    if(click){s.onclick=()=>{click(id);el.querySelector(`[data-sq=${id}]`).focus({focusVisible:false})};s.setAttribute('aria-label',id+(p!==' '?', '+N[p.toLowerCase()]+(p<'a'?' weiß':' schwarz'):''))}
+    if(p!==' '){const x=document.createElement('span');x.className='pc '+(p<'a'?'w':'k');x.innerHTML=G[p.toLowerCase()];s.append(x)}
+    if(vr===7)s.insertAdjacentHTML('beforeend',`<i class="f">${id[0]}</i>`);
+    if(vf===0)s.insertAdjacentHTML('beforeend',`<i class="r">${id[1]}</i>`);
+    el.append(s)}
+  const xy=s=>{const[r,f]=at(s);return flip?[7.5-f,7.5-r]:[f+.5,r+.5]};let o='';
+  for(const[a,k]of[...arrows.split(' ').map(a=>[a,'#FFC940']),...threats.split(' ').map(a=>[a,'#FF5A3C'])].filter(x=>x[0])){const[x,y]=xy(a),[u,v]=xy(a.slice(2)),d=Math.hypot(u-x,v-y),c=(u-x)/d,e=(v-y)/d,bx=u-c*.42,by=v-e*.42;
+    o+=`<path d="M${x+c*.3} ${y+e*.3}L${bx} ${by}" stroke="${k}" stroke-width=".16"/><path d="M${u-c*.08} ${v-e*.08}L${bx-e*.22} ${by+c*.22}L${bx+e*.22} ${by-c*.22}Z" fill="${k}"/>`}
+  if(o)el.insertAdjacentHTML('beforeend',`<svg viewBox="0 0 8 8" aria-hidden="true">${o}</svg>`)}
+
+const TABS=[['spielen','k','Spielen','Übe mit dem Coach oder fordere eine KI heraus'],['raetselwahl','q','Rätsel',''],['taktik','n','Taktik','Gabel, Spieß und mehr'],['lernen','b','Lernen','Lektionen, Rätsel und Partien gemischt'],['zuletzt','r','Zuletzt gespielt','Alte Partien ansehen und analysieren']];
+const tile=(cls,at,t,d,a)=>`<button class="tile t-${cls}" ${at}><h2>${t}</h2><span class="txt">${d}</span><span class="art">${G[a]}</span></button>`;
+$('#tabs').innerHTML=`<div class="tile t-bots"><h2><button class="hit" data-go="spielen" data-pick="bot">Gegen Bots</button></h2><span class="txt">Sieben Gegner, von 400 Elo bis unschlagbar</span><span class="art">${G.k}</span><div class="quick" role="group" aria-label="Schnellwahl Bedenkzeit">${[['0','Ohne Uhr'],['3+2','3 + 2'],['10+0','10 Min'],['15+10','15 + 10']].map(x=>`<button data-go="spielen" data-pick="bot" data-time="${x[0]}">${x[1]}</button>`).join('')}</div></div>`
++tile('coach','data-go="spielen" data-pick="coach"','Mit dem Coach','Tipps bei jedem Zug und eine zweite Chance','p')+TABS.slice(1).map(t=>tile(t[0],`data-go="${t[0]}"`,t[2],t[3],t[1])).join('');
+let lastBot=1;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b)return;setFoe(b.dataset.pick==='coach'?7:lastBot);if(b.dataset.time)setTime(b.dataset.time)});
+const QUIPS=['Hier darfst du ungestraft Damen opfern. Meistens sogar aus Versehen.','Der König macht kleine Schritte und lässt alle anderen arbeiten.','Bauern gehen nie zurück. Du darfst es, der Coach erlaubt es.','Der Springer zieht um die Ecke, weil geradeaus jeder kann.','Matt in drei Zügen. Die Frage ist nur, für wen.','Rochade: der einzige Umzug, bei dem der Turm mithilft.'];
+let quip=Math.floor(Math.random()*QUIPS.length);$('#quip').textContent=QUIPS[quip];
+function go(id){$$('.screen').forEach(s=>s.classList.toggle('on',s.id===id));const p=$('#'+id).dataset.tab,t=TABS.find(x=>x[0]===p);
+  $('#top').hidden=id==='start';$('#top').innerHTML=(t?`<button class="b" data-go="${p}">← ${t[2]}</button>`:'')+`<button class="b" data-go="start">${t?'':'← '}Hauptmenü</button>`;
+  if(id==='start')$('#quip').textContent=QUIPS[quip=(quip+1)%QUIPS.length];scrollTo(0,0)}
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#start').classList.contains('on'))go($('.screen.on').dataset.tab||'start');
+  if($('#start').classList.contains('on')&&/^Arrow(Up|Down)$/.test(e.key)){e.preventDefault();const b=[...$$('#tabs button')],i=b.indexOf(document.activeElement);b[(e.key==='ArrowDown'?i+1:i<0?b.length-1:i-1+b.length)%b.length].focus()}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go],[data-game]');if(b)b.dataset.game?openGame(+b.dataset.game):go(b.dataset.go)});
+$$('.choice').forEach(c=>c.addEventListener('click',e=>{const b=e.target.closest('button');if(b)c.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))}));
+$('#theme').onclick=e=>{const d=document.documentElement,k=d.dataset.theme==='dark';d.dataset.theme=k?'light':'dark';e.target.textContent=k?'Dunkel anzeigen':'Hell anzeigen'};
+
+/* Tägliches Rätsel */
+$('#date').textContent=new Date().toLocaleDateString('de-DE',{day:'numeric',month:'long'});
+const isW=(g,id)=>{const[r,f]=at(id),p=g[r][f];return p!==' '&&p<'a'};
+const D=[
+{l:'Leicht',g:'p',goal:'Setze in einem Zug matt',fen:'6k1/5ppp/8/8/8/8/1r3PPP/4R1K1',line:['e1e8'],hl:'e8 g8',hint:['f7 g7 h7','Schau auf die Bauern vor dem König','Sie nehmen ihm alle Fluchtfelder nach vorn.'],ok:['Richtig, Te8 ist matt','Die eigenen Bauern versperren dem König den Weg. Das heißt Grundreihenmatt.']},
+{l:'Mittel',g:'n',goal:'Gewinne die Dame',fen:'r5k1/5ppp/2q5/3N4/8/8/5PPP/3R2K1',line:['d5e7'],hl:'g8 c6',arrows:'e7g8 e7c6',hint:['g8 c6','König und Dame stehen ungünstig','Gibt es ein Feld, von dem dein Springer beide angreift?'],ok:['Richtig, Se7+ ist eine Gabel','Der König muss aus dem Schach. Danach schlägst du die Dame auf c6.']},
+{l:'Schwer',g:'q',goal:'Setze in zwei Zügen matt',fen:'3r3k/6pp/7N/8/2Q5/8/1q3PPP/6K1',line:['c4g8','d8g8','h6f7'],hl:'f7 h8',arrows:'f7h8',hint:['g8','Denk an ein Opfer','Was passiert, wenn Schwarz auf g8 schlagen muss?'],ok:['Richtig, das ist ersticktes Matt','Du opferst die Dame auf g8. Der Turm muss schlagen und versperrt seinem König das letzte Feld. Dann setzt Sf7 matt.']}];
+let dp=D[0],dg,dn,sel='',done;
+const dd=(o={})=>draw($('#dboard'),dg,{hl:sel,click:pick,...o});
+function pick(id){if(done)return;if(isW(dg,id)){sel=id;return dd()}if(!sel)return;
+  const mv=sel+id;sel='';
+  if(mv!==dp.line[dn]){dd();$('#dtext').innerHTML='<h2>Das ist nicht die Lösung</h2><p>Versuch es noch einmal. Welche Züge zwingen Schwarz zu einer Antwort?</p>';return}
+  play(dg,mv);dn++;
+  if(dn===dp.line.length){done=true;dd({hl:dp.hl,arrows:dp.arrows});$('#dtext').innerHTML=`<h2 class="good">${dp.ok[0]}</h2><p>${dp.ok[1]}</p>`;if(pctx)solved();else dp.done=true;daily();return}
+  const re=dp.line[dn++];play(dg,re);dd({hl:re.slice(0,2)+' '+re.slice(2)});$('#dtext').innerHTML='<h2 class="good">Guter Anfang</h2><p>Schwarz musste schlagen. Finde jetzt den letzten Zug.</p>'}
+let pctx=false;
+function puzzle(i,ctx=false){pctx=ctx;$('#dnext').hidden=true;dp=D[i];dg=grid(dp.fen);dn=0;done=false;sel='';dd();$('#dlevel').textContent=ctx?`Rätselweg, Stufe ${ctx.n+1}, Rätsel ${Math.min(ctx.sub+1,5)} von 5`:'Tägliches Rätsel, '+dp.l;$('#dgoal').textContent=dp.goal;$('#dtext').innerHTML='<p>Nimm dir Zeit. Du hast beliebig viele Versuche.</p>'}
+$('#dhint').onclick=()=>{if(done)return;const x=dn?['f7','Dein Springer kann springen','Der König hat kein freies Feld mehr. Ein Schach genügt.']:dp.hint;sel='';dd({hl:x[0]});$('#dtext').innerHTML=`<h2>${x[1]}</h2><p>${x[2]}</p>`};
+$('#dreset').onclick=()=>puzzle(D.indexOf(dp),pctx);
+function daily(){$('#daily').innerHTML=D.map((d,i)=>`<button data-daily="${i}"><span class="glyph">${G[d.g]}</span><span>${d.goal}<br><span class="soft small">${d.l}</span></span><span class="good">${d.done?'✓':''}</span></button>`).join('')}
+daily();$('#daily').onclick=e=>{const b=e.target.closest('[data-daily]');if(b){puzzle(+b.dataset.daily);go('raetsel')}};
+
+/* Gegner */
+const F=[['Emil','p',400,'Lernt gerade die Regeln','Lässt oft Figuren stehen. Gut, um Mattsetzen zu üben.'],['Nora','p',700,'Greift gern früh an','Bringt die Dame schnell ins Spiel und vergisst dabei die Verteidigung.'],['Jonas','n',1000,'Liebt Springergabeln','Übersieht selten einfache Drohungen, plant aber nicht weit.'],['Mila','b',1300,'Spielt ruhig und solide','Tauscht gern ab. Du brauchst Geduld und ein gutes Endspiel.'],['Viktor','r',1600,'Starker Vereinsspieler','Bestraft ungedeckte Figuren sofort.'],['Selma','q',2000,'Sehr stark, kaum Fehler','Hier brauchst du einen Plan und saubere Taktik.'],['Stockfish','k',0,'Volle Stärke, ungebremst','Stärker als jeder Mensch. Zum Staunen und Ausprobieren.'],['Coach','k',0,'Spielt mit dir und erklärt jeden Zug','']];let foe=1;
+const elo=f=>f[2]?f[2]+' Elo':'Maximum';
+const foeRow=(f,i)=>`<button class="foe${i===7?' coachfoe':''}" data-foe="${i}"><span class="glyph" aria-hidden="true">${G[f[1]]}</span><span><h2>${f[0]}</h2><span class="soft">${f[3]}</span></span><span class="${i===7?'soft':'elo'}">${i===7?'Zum Lernen':f[2]||'Max.'}</span></button>`;$('#foes').innerHTML=F.slice(0,7).map(foeRow).join('');$('#coachslot').innerHTML=foeRow(F[7],7);
+function setFoe(i){foe=i;if(i<7)lastBot=i;const f=F[i];const c=i===7;$$('.foe').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.foe===i));$('#foeinfo').innerHTML=c?'<h2>Coach</h2><ul class="checks"><li>Ein Tipp vor jedem deiner Züge</li><li>Züge zurücknehmen, so oft du willst</li><li>Zweite Chance bei großen Fehlern</li></ul>':`<h2>${f[0]}, ${elo(f)}</h2><p class="soft">${f[4]}</p>`;$('#fstrength').hidden=!c;$('#fhelp').hidden=$('#fclock').hidden=c;$('#fight').textContent=c?'Mit dem Coach spielen':f[0]+' herausfordern'}
+$$('.foe').forEach(b=>b.onclick=()=>setFoe(+b.dataset.foe));setFoe(7);
+
+/* Partie */
+const PF='r1bqkb1r/pppp1pp1/2n2n1p/4p1N1/2B1P3/8/PPPP1PPP/RNBQK2R';
+const H=[['Frage','Welches Feld neben dem schwarzen König ist am schwächsten?','f7',''],['Idee','Zähle für f7: Zwei deiner Figuren greifen an, nur der König deckt.','f7','g5f7 c4f7'],['Zug','Sxf7 greift Dame und Turm gleichzeitig an. Das ist eine Gabel.','d8 h8','g5f7 f7d8 f7h8']];let h=0;
+/* Bedenkzeit und Hilfen */
+const tl=t=>{const[m,i]=t.split('+');return t==='0'?'Ohne Uhr':+i?`${m} + ${i}`:`${m} Min`};let time='0',clock=[0,0],running=false;
+const tb=t=>`<button data-t="${t}">${tl(t)}</button>`;
+$('#times').innerHTML=`<button class="all" data-t="0">Ohne Uhr</button>`+[['Bullet','1+0','1+1','2+1'],['Blitz','3+2','5+0','5+5'],['Schnell','10+0','10+5','15+10'],['','20+0','30+0','60+0']].map(r=>`<span class="cat">${r[0]}</span>`+r.slice(1).map(tb).join('')).join('');
+function setTime(t){time=t;$('#tval').textContent=tl(t);$$('#times button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t))}
+$('#times').onclick=e=>{if(e.target.dataset.t)setTime(e.target.dataset.t)};setTime('0');
+const HELP=[['chat','Bot redet mit'],['eval','Bewertungsbalken'],['threat','Pfeile für Drohungen'],['best','Pfeile für gute Züge'],['feedback','Urteil nach jedem Zug'],['hints','Hinweise auf Knopfdruck'],['undo','Züge zurücknehmen']];
+const PRE={Standard:['chat','hints','undo'],'Alles an':HELP.map(x=>x[0]),Ernst:[]};let help=new Set(PRE.Standard);
+$('#preset').innerHTML=Object.keys(PRE).map(k=>`<button data-p="${k}">${k}</button>`).join('');
+$('#switches').innerHTML=HELP.map(x=>`<button class="sw" role="switch" data-h="${x[0]}">${x[1]}</button>`).join('');
+function showHelp(){const n=Object.keys(PRE).find(k=>PRE[k].length===help.size&&PRE[k].every(x=>help.has(x)));$('#hval').textContent=n||'Eigene Auswahl';$$('#preset button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===n));$$('.sw').forEach(b=>b.setAttribute('aria-checked',help.has(b.dataset.h)))}
+$('#preset').onclick=e=>{const p=PRE[e.target.dataset.p];if(p){help=new Set(p);showHelp()}};
+$('#switches').onclick=e=>{const k=e.target.dataset.h;if(k){help.has(k)?help.delete(k):help.add(k);showHelp()}};showHelp();
+$('#icw').innerHTML=G.k;$('#ick').innerHTML=G.k;
+const CHAT=['Oh, ein Springer! Den mag ich. Ich schubse ihn mal weg.','Weg da, Springer! Gleich komme ich mit der Dame.','Schöner Springer. Meine sind trotzdem schneller.','Ganz ruhig. Ich mache nur ein bisschen Platz.','Dein Springer steht da nicht mehr lange.','Interessant. Bist du dir sicher mit g5?','h6. Mehr sage ich nicht.'];
+const ck=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+function showClock(){[0,1].forEach(i=>{const c=$('#clk'+i);c.hidden=time==='0';c.textContent=ck(clock[i])})}
+setInterval(()=>{if(running&&$('#partie').classList.contains('on')&&clock[0]>0){clock[0]--;showClock();if(!clock[0]){running=false;$('#turn').textContent='Zeit abgelaufen'}}},1000);
+function gdraw(hl,arrows=''){draw($('#playboard'),PF,{hl,arrows:arrows||(help.has('best')?'g5f7':''),threats:help.has('threat')?'h6g5':''});if(help.has('feedback'))$('#playboard [data-sq=h6]').insertAdjacentHTML('beforeend','<span class="badge">??</span>')}
+function newGame(){h=0;$('#hints').innerHTML='';$('#hint').disabled=false;$('#hint').textContent='Hinweis geben';$('#gameend').hidden=true;
+  $('#gamecoach').hidden=!help.has('hints');$('#feedback').hidden=!help.has('feedback');$('#takeback').hidden=!help.has('undo');$('#gevalrow').classList.toggle('noeval',!help.has('eval'));
+  $('#chat').hidden=!help.has('chat');$('#chat').textContent=CHAT[foe];$('#gamebtns').style.display='';$('#turn').textContent='Weiß am Zug';$('#foename').textContent=F[foe][0];$('#foeelo').textContent=elo(F[foe]);
+  clock=[time.split('+')[0]*60,time.split('+')[0]*60];running=time!=='0';showClock();gdraw('h7 h6');go('partie')}
+$('#fight').onclick=()=>foe===7?coachGame():newGame();$('#again').onclick=()=>go('spielen');
+$('#hint').onclick=e=>{const x=H[h++];$('#hints').insertAdjacentHTML('beforeend',`<li><b>${x[0]}</b>${x[1]}</li>`);gdraw(x[2],x[3]);if(h===3)e.target.disabled=true;e.target.textContent=h===3?'Alle Hinweise gezeigt':'Mehr verraten'};
+$('#resign').onclick=()=>{
+  GAMES.unshift(prep({foe:F[foe][0],elo:F[foe][2]||3190,res:'Niederlage',end:'Aufgabe',when:'Heute',m:'e2e4:e4 e7e5:e5 g1f3:Sf3 b8c6:Sc6 f1c4:Lc4 g8f6:Sf6 f3g5:Sg5 h7h6:h6??',ev:[52,54,53,54,53,53,54,54,85],k:{8:['<h2>Hier konntest du gewinnen</h2><p>4…h6 ist ein Patzer. Nach 5.Sxf7 greift dein Springer Dame und Turm zugleich an.</p>','d8 h8','g5f7 f7d8 f7h8']}}));list();
+  $('#gameend').hidden=false;$('#gamecoach').hidden=true;$('#gamebtns').style.display='none';running=false;$('#feedback').hidden=$('#chat').hidden=true;$('#turn').textContent='Aufgegeben'};
+
+/* Coach-Partie: vorbereitete Zugfolge. ok = guter Zug, bad = großer Fehler */
+const Q=[
+{tip:['Nimm dir das Zentrum','Ein Bauer auf e4 macht Platz für Läufer und Dame.'],ok:['e2e4','e4'],re:['e7e5','e5'],bad:{}},
+{tip:['Bring eine Figur ins Spiel','Am besten so, dass sie gleich etwas angreift. Der Bauer auf e5 ist ungedeckt.'],ok:['g1f3','Sf3'],re:['b8c6','Sc6'],bad:{f1a6:['La6','Schwarz schlägt den Läufer auf a6 einfach. Dort deckt ihn niemand.','b7a6','bxa6']}},
+{tip:['Entwickle den Läufer','Auf c4 zielt er auf f7, den schwächsten Punkt von Schwarz. Der Bauer e5 ist jetzt gedeckt.'],ok:['f1c4','Lc4'],re:['c6d4','Sd4'],bad:{f3e5:['Sxe5','Der Springer auf c6 deckt e5. Du bekommst nur einen Bauern für deinen Springer.','c6e5','Sxe5']}},
+{tip:['Vorsicht, eine Falle','Der Bauer auf e5 sieht umsonst aus. Prüfe zuerst, wohin die schwarze Dame dann ziehen kann. Du darfst auch den Springer auf d4 schlagen.'],ok:['f3d4','Sxd4'],re:['e5d4','exd4'],bad:{f3e5:['Sxe5','Nach Dg5 greift die Dame deinen Springer und den Bauern auf g2 zugleich an.','d8g5','Dg5']}},
+{tip:['Bring deinen König in Sicherheit','Zwischen König und Turm ist alles frei. Du kannst kurz rochieren: Klicke den König an, dann g1.'],ok:['e1g1','0-0'],re:['g8f6','Sf6'],bad:{c4f7:['Lxf7+','Der König schlägt den Läufer. Ein Bauer ist dafür zu wenig.','e8f7','Kxf7']}},
+{tip:['Dein Bauer auf e4 hängt','Der Springer auf f6 greift ihn an. Decke ihn mit einem Bauern.'],ok:['d2d3','d3'],re:null,bad:{c4f7:['Lxf7+','Der König schlägt den Läufer. Ein Bauer ist dafür zu wenig.','e8f7','Kxf7']}}];
+let cs,csel;
+const cgrid=()=>cs.mv.reduce((g,x)=>play(g,x[0]),grid(START));
+const last=()=>{const m=cs.mv.at(-1);return m?m[0].slice(0,2)+' '+m[0].slice(2):''};
+function coachGame(){cs={mv:[],step:0,mode:'play'};csel='';$('#cstrength').textContent=$('#fstrength [aria-pressed=true]').textContent;cshow();go('coach')}
+function cshow(o={}){
+  const s=Q[cs.step],g=cgrid();draw($('#cboard'),g,{hl:csel||last(),click:cpick,...o});
+  $('#cmoves').innerHTML=cs.mv.length?cs.mv.map((x,j)=>(j%2?'':`<span class="n">${j/2+1}</span>`)+`<span${j===cs.mv.length-1?' class="cur"':''}>${x[1]}</span>`).join(''):'<p class="soft" style="grid-column:1/-1">Noch kein Zug gespielt.</p>';
+  $('#cundo').disabled=!cs.mv.length;$('#cturn').textContent=cs.mode==='play'?'Du bist am Zug':'';
+  const t=$('#ctext');t.classList.toggle('warn',cs.mode==='warn');
+  if(cs.mode==='warn'){const b=s.bad[cs.bad];draw($('#cboard'),play(g,cs.bad),{hl:cs.bad.slice(2),arrows:b[2]});$('#cundo').disabled=false;
+    t.innerHTML=`<h2>Warte, <span class="bad">${b[0]}</span> ist ein großer Fehler</h2><p>${b[1]}</p><div class="btns" style="margin-top:16px"><button class="b p" data-c="retry">Zweite Chance nutzen</button><button class="b" data-c="anyway">Trotzdem spielen</button></div>`}
+  else if(cs.mode==='lost')t.innerHTML='<h2>So kann es kommen</h2><p>Schwarz hat den Fehler bestraft. Mit „Zug zurück“ bist du wieder vor deinem Fehler. In der fertigen App spielst du auch von hier weiter.</p>';
+  else if(cs.mode==='end')t.innerHTML='<h2 class="good">Stark gespielt</h2><p>Zentrum besetzt, Figur getauscht, König sicher. Hier endet die vorbereitete Partie im Entwurf. In der fertigen App geht sie bis zum Schluss weiter.</p>';
+  else t.innerHTML=`${cs.step?'<p class="good">Guter Zug.</p>':''}<h2>${s.tip[0]}</h2><p>${s.tip[1]}</p>${cs.note?`<p class="remember">${cs.note}</p>`:''}<div class="btns" style="margin-top:16px"><button class="b" data-c="show">Zug zeigen</button></div>`;
+}
+function cpick(id){if(cs.mode!=='play')return;const g=cgrid(),s=Q[cs.step];if(isW(g,id)){csel=id;return cshow()}if(!csel)return;
+  const m=csel+id;csel='';cs.note='';
+  if(m===s.ok[0]){cs.mv.push(s.ok);if(s.re){cs.mv.push(s.re);cs.step++}else cs.mode='end'}
+  else if(s.bad[m]){cs.mode='warn';cs.bad=m}
+  else cs.note='Diesen Zug kennt der Entwurf noch nicht. Folge dem Tipp oder probier die Falle aus.';
+  cshow()}
+$('#ctext').onclick=e=>{const a=e.target.dataset.c,s=Q[cs.step];if(a==='show')cshow({hl:s.ok[0].slice(0,2)+' '+s.ok[0].slice(2),arrows:s.ok[0]});
+  if(a==='retry'){cs.mode='play';cshow()}
+  if(a==='anyway'){const b=s.bad[cs.bad];cs.mv.push([cs.bad,b[0]+'??'],[b[2],b[3]]);cs.mode='lost';cshow()}};
+$('#cundo').onclick=()=>{csel='';cs.note='';if(cs.mode==='warn')cs.mode='play';else if(cs.mode==='lost'){cs.mv.splice(-2);cs.mode='play'}else if(cs.mode==='end'){cs.mv.pop();cs.mode='play'}else{cs.mv.splice(-2);cs.step--}cshow()};
+$('#cnew').onclick=coachGame;
+
+/* Alte Partien: Züge als UCI + deutsche Notation, Bewertung in % für Weiß (Beispielwerte) */
+const GAMES=[
+{foe:'Jonas',elo:1000,res:'Niederlage',when:'Gestern',m:'e2e4:e4 e7e5:e5 g1f3:Sf3 b8c6:Sc6 f1c4:Lc4 c6d4:Sd4 f3e5:Sxe5? d8g5:Dg5 e5f7:Sxf7?? g5g2:Dxg2 h1f1:Tf1 g2e4:Dxe4+ c4e2:Le2 d4f3:Sf3#',ev:[52,54,53,54,53,53,60,38,36,10,8,6,4,3,0],k:{
+ 7:['<h2>4.Sxe5 ist ein <span class="bad">Fehler (?)</span></h2><p>Der Bauer auf e5 sieht umsonst aus. Besser war 4.Sxd4: Du tauschst den einzigen entwickelten Springer von Schwarz.</p>','e5'],
+ 8:['<h2>Die Dame greift zweimal an</h2><p>Sie bedroht den Springer auf e5 und den Bauern auf g2. Beides kannst du nicht bequem decken.</p><p class="remember"><strong>Merke:</strong> Frag dich vor dem Schlagen, welchen Doppelangriff dein Gegner bekommt.</p>','e5 g2','g5e5 g5g2'],
+ 9:['<h2>5.Sxf7 ist ein <span class="bad">Patzer (??)</span></h2><p>Die Gabel auf Dame und Turm lockt. Aber Schwarz schlägt auf g2, und dein König steht schutzlos.</p>','f7 g2','g5g2'],
+ 14:['<h2>Ersticktes Matt</h2><p>Der Läufer auf e2 ist gefesselt und darf den Springer nicht schlagen. Alle Fluchtfelder sind verstellt.</p>','f3 e1','f3e1 e4e2']}},
+{foe:'Nora',elo:700,res:'Sieg',when:'Sonntag',m:'e2e4:e4 e7e5:e5 g1f3:Sf3 d7d6:d6 f1c4:Lc4 c8g4:Lg4 b1c3:Sc3 g7g6:g6? f3e5:Sxe5! g4d1:Lxd1?? c4f7:Lxf7+ e8e7:Ke7 c3d5:Sd5#',ev:[52,54,53,54,57,58,59,59,72,73,100,100,100,100],k:{
+ 9:['<h2>5.Sxe5 ist <span class="good">stark (!)</span></h2><p>Du lässt die Dame stehen, weil du Matt drohst. Schlägt Schwarz stattdessen den Springer, holst du dir mit Dxg4 den Läufer.</p>','e5 d1'],
+ 10:['<h2>Nora nimmt die Dame und verliert</h2><p>Mit 5…dxe5 hätte Schwarz nur einen Bauern verloren.</p>','d1','g4d1'],
+ 13:['<h2>Drei Leichtfiguren setzen matt</h2><p>Läufer und beide Springer nehmen dem König jedes Feld. Dieses Muster heißt Seekadettenmatt.</p>','d5 e7','d5e7 f7e8 e5d7']}},
+{foe:'Emil',elo:400,res:'Niederlage',when:'Samstag',black:true,m:'e2e4:e4 e7e5:e5 f1c4:Lc4 b8c6:Sc6 d1h5:Dh5 g8f6:Sf6?? h5f7:Dxf7#',ev:[52,54,53,52,52,48,100,100],k:{
+ 5:['<h2>Weiß droht Matt auf f7</h2><p>Dame und Läufer zielen auf denselben Bauern. Nur dein König deckt ihn.</p>','f7','h5f7 c4f7'],
+ 6:['<h2>3…Sf6 ist ein <span class="bad">Patzer (??)</span></h2><p>Der Zug greift die Dame an, stoppt aber das Matt nicht. Mit 3…g6 vertreibst du sie und deckst f7 ab.</p><p class="remember"><strong>Merke:</strong> Erst die Drohung lesen, dann selbst angreifen.</p>','f6 f7','h5f7'],
+ 7:['<h2>Schäfermatt</h2><p>Der Läufer deckt die Dame, also darf der König sie nicht schlagen.</p>','f7 e8','c4f7']}}];
+const prep=g=>{g.mv=g.m.split(' ').map(x=>x.split(':'));g.pos=n=>g.mv.slice(0,n).reduce((b,x)=>play(b,x[0]),grid(START));return g};GAMES.forEach(prep);
+function list(f=''){$('#games').innerHTML=GAMES.map((g,i)=>f&&g.res!==f?'':`<div class="game"><div class="board mini" data-mini="${i}"></div><div><h2>${g.foe}, ${g.elo} Elo</h2><p><strong class="${g.res==='Sieg'?'good':'bad'}">${g.res}</strong> durch ${g.end||'Matt'} nach ${Math.ceil(g.mv.length/2)} Zügen</p><p class="soft">${g.when}, du hattest ${g.black?'Schwarz':'Weiß'}</p></div><div class="btns"><button class="b" data-game="${i}">Ansehen und analysieren</button></div></div>`).join('');$$('[data-mini]').forEach(b=>{const g=GAMES[b.dataset.mini];draw(b,g.pos(99),{flip:g.black})})}
+$('#filter').addEventListener('click',e=>{if(e.target.dataset.f!=null)list(e.target.dataset.f)});list();
+let cg,ply=0;
+function openGame(i){cg=GAMES[i];$('#atitle').textContent=`Du gegen ${cg.foe}`;$('#ares').textContent=`${cg.res}, ${cg.when}`;$('#amoves').innerHTML=cg.mv.map((x,j)=>(j%2?'':`<span class="n">${j/2+1}</span>`)+`<button data-ply="${j+1}">${x[1]}</button>`).join('');go('analyse');show(+Object.keys(cg.k)[0])}
+function show(n){ply=Math.max(0,Math.min(cg.mv.length,n));const k=cg.k[ply],m=ply?cg.mv[ply-1][0]:'';
+  draw($('#aboard'),cg.pos(ply),{hl:k?k[1]:m.slice(0,2)+' '+m.slice(2),arrows:k&&k[2]||'',flip:cg.black});
+  $('#fill').style.height=cg.ev[ply]+'%';$('.eval').setAttribute('aria-label',`Gewinnchance Weiß ${cg.ev[ply]} Prozent`);
+  $('#atext').innerHTML=k?k[0]:ply?`<h2>${Math.ceil(ply/2)}${ply%2?'.':'…'}${cg.mv[ply-1][1]}</h2><p class="soft">Kein Schlüsselmoment. Der Zug ändert wenig an der Stellung.</p>`:'<h2>Grundstellung</h2><p class="soft">Blättere mit „Weiter“ durch die Partie.</p>';
+  $$('#amoves button').forEach(b=>b.classList.toggle('cur',+b.dataset.ply===ply));$('#prev').disabled=$('#first').disabled=!ply;$('#next').disabled=ply===cg.mv.length;$('#key').disabled=!Object.keys(cg.k).some(x=>+x>ply)}
+$('#amoves').onclick=e=>{if(e.target.dataset.ply)show(+e.target.dataset.ply)};
+$('#first').onclick=()=>show(0);$('#prev').onclick=()=>show(ply-1);$('#next').onclick=()=>show(ply+1);$('#key').onclick=()=>show(+Object.keys(cg.k).find(x=>+x>ply));
+addEventListener('keydown',e=>{if(!$('#analyse').classList.contains('on'))return;if(e.key==='ArrowLeft')show(ply-1);if(e.key==='ArrowRight')show(ply+1)});
+
+/* Taktik */
+const T=[
+['Gabel','r3k3/ppN2ppp/8/8/8/8/PPP2PPP/6K1','a8 e8','c7a8 c7e8','Eine Figur greift zwei zugleich an','Der Springer gibt Schach und greift den Turm an. Der König muss ziehen, danach fällt der Turm.',14],
+['Fesselung','r3k3/ppp2ppp/2n5/1B6/8/8/PPP2PPP/6K1','c6','b5c6 c6e8','Eine Figur darf nicht wegziehen','Hinter dem Springer steht der König. Zöge der Springer weg, stünde der König im Schach. Das ist verboten.',8],
+['Spieß','4q3/8/8/4k3/8/8/5PPP/4R1K1','e5 e8','e1e5 e5e8','Die wertvollere Figur steht vorn','Der König muss dem Schach ausweichen. Dahinter steht die Dame, und der Turm schlägt sie.',3],
+['Abzug','r2qk3/pp3ppp/8/4B3/8/8/PP3PPP/4R1K1','d8 e8','e5c7 e1e8','Eine Figur macht Platz für eine andere','Der Läufer zieht nach c7 und greift die Dame an. Gleichzeitig gibt der Turm dahinter Schach.',0],
+['Verteidiger beseitigen','r5k1/5ppp/5n2/3b2B1/8/P7/1P3PPP/3R2K1','f6 d5','g5f6 d1d5','Erst den Beschützer, dann die Beute','Nur der Springer deckt den Läufer auf d5. Schlägst du den Springer, verliert Schwarz eine Figur.',0],
+['Grundreihenmatt','6k1/5ppp/8/8/8/8/1r3PPP/4R1K1','f7 g7 h7','e1e8','Die eigenen Bauern sperren den König ein','Der Turm zieht nach e8. Der König kann nicht nach vorn, weil dort seine Bauern stehen.',11]];
+$('#themes').innerHTML=T.map((t,i)=>`<button class="b">${t[0]}</button>`).join('');
+function theme(i){const t=T[i];$$('#themes button').forEach((b,j)=>b.setAttribute('aria-pressed',i===j));draw($('#tboard'),t[1],{hl:t[2],arrows:t[3]});$('#ttext').innerHTML=`<p class="soft">${t[0]}</p><h2>${t[4]}</h2><p>${t[5]}</p>`;
+  let n=t[6];$('#tlevels').innerHTML=['Leicht','Mittel','Schwer'].map((l,j)=>{const d=Math.min(10,Math.max(0,n-j*10));return`<li><div><h2>${l}</h2><p class="soft">${d} von 10 gelöst</p></div><button class="b${d<10&&(j===0||n>=j*10)?' p':''}">${d===10?'Wiederholen':'Üben'}</button></li>`}).join('')}
+$$('#themes button').forEach((b,i)=>b.onclick=()=>theme(i));theme(0);
+
+/* Bauernweg: ein Bauteil für Rätsel und Lernen */
+const TR={
+puzzle:{cur:10,sub:2,word:'Stufe',ch:[['Matt in einem Zug','n','Springer'],['Gabel und Fesselung','b','Läufer'],['Spieß und Abzug','r','Turm'],['Matt in zwei Zügen','q','Dame']].map((c,j)=>[...c,Array.from({length:8},(_,i)=>['5 Rätsel',['Zum Aufwärmen','Leicht','Leicht','Mittel','Mittel','Knifflig','Knifflig','Prüfung vor der Umwandlung'][i]])])},
+learn:{cur:10,word:'Schritt',ch:[
+['Die ersten Schritte','n','Springer',[['Lektion','So ziehen die Figuren'],['Spiel','Finde die Felder a1 bis h8'],['Lektion','Schach und Matt'],['Rätsel','Matt in einem Zug'],['Lektion','Rochade und Umwandlung'],['Quiz','Matt oder Patt?'],['Rätsel','Schlage die richtige Figur'],['Partie','Gewinne gegen Emil']]],
+['Nichts mehr verschenken','b','Läufer',[['Lektion','Ungedeckte Figuren'],['Spiel','Finde die hängende Figur'],['Rätsel','Angreifer zählen'],['Quiz','Welcher Zug ist sicher?'],['Lektion','Drohungen erkennen'],['Rätsel','Wehre die Drohung ab'],['Rückblick','Übe zwei Fehler aus deinen Partien'],['Partie','Verliere keine Figur gegen Nora']]],
+['Gut aus der Eröffnung','r','Turm',[['Lektion','Drei Regeln für den Anfang'],['Quiz','Welche Figur zuerst?'],['Lektion','Italienische Partie'],['Rätsel','Bestrafe den Eröffnungsfehler'],['Meisterpartie','Rate die Züge von Paul Morphy'],['Lektion','Damengambit'],['Rückblick','Deine eigenen Eröffnungen'],['Partie','Rochiere vor Zug 10 gegen Jonas']]],
+['Das Endspiel gewinnen','q','Dame',[['Lektion','Matt mit der Dame'],['Lektion','Matt mit dem Turm'],['Spiel','Matt gegen die Uhr'],['Lektion','Der König hilft mit'],['Rätsel','Holt der König den Bauern ein?'],['Quiz','Gewonnen oder Remis?'],['Ausspielen','Bring den Bauern durch'],['Partie','Gewinne ein Endspiel gegen Mila']]]]}};
+const DX=76,DY=50,lane=i=>{const m=i%8;return(m<5?m:8-m)-2},ypos=i=>56+i*DY+(i>>3)*56;
+const TILE='<svg viewBox="0 0 120 92" aria-hidden="true"><path class="edge" d="M60 24 108 52 60 80 12 52Z" stroke-width="12" stroke-linejoin="round"/><path class="face" d="M60 10 108 38 60 66 12 38Z" stroke-width="12" stroke-linejoin="round"/></svg>';
+const rh=(x,y,f)=>`<path d="M${x} ${y-9}l18 9-18 9-18-9Z" fill="${f}"/>`;
+const BOARD=(()=>{let s='<path d="M88 100 16 64v9l72 36 72-36v-9Z" fill="#171B2B"/>';for(let r=0;r<4;r++)for(let c=0;c<4;c++)s+=rh(88+(c-r)*18,37+(c+r)*9,(r+c)%2?'var(--sq-d)':'var(--sq-l)');
+  const pc=(k,x,y,f,st)=>`<svg x="${x-20}" y="${y-36}" width="40" height="40" viewBox="0 0 45 45" fill="${f}" stroke="${st}" stroke-width="1.8" stroke-linejoin="round"><use href="#p-${k}"/></svg>`;
+  return`<svg viewBox="0 0 176 112">${s}${pc('q',88,37,'#171B2B','#171B2B')}${pc('n',52,64,'#fff','#171B2B')}${pc('p',106,82,'#fff','#171B2B')}</svg>`})();
+const CLOCK='<svg viewBox="0 0 176 112"><rect x="42" y="14" width="26" height="12" rx="5" fill="var(--coral)"/><rect x="108" y="22" width="26" height="8" rx="4" fill="var(--coral)"/><rect x="16" y="26" width="144" height="76" rx="18" fill="#171B2B"/><rect x="16" y="26" width="144" height="68" rx="18" fill="var(--blue)"/><g fill="#fff"><circle cx="55" cy="60" r="25"/><circle cx="121" cy="60" r="25"/></g><path d="M55 60V43M55 60l11 7M121 60V43M121 60l-12-7" stroke="#171B2B" stroke-width="5" stroke-linecap="round" fill="none"/></svg>';
+const stepOf=(t,i)=>t.ch[i>>3][3][i%8],total=t=>t.ch.length*8;
+function trail(key,sel){
+  const t=TR[key],root=$('#trail-'+key),n=total(t),q=s=>root.querySelector(s);t.sel=sel=sel??t.sel??Math.min(t.cur,n-1);
+  const H=ypos(n-1)+190;let o=`<div class="world" style="height:${H}px"><svg class="floor" aria-hidden="true"><defs><pattern id="fl-${key}" width="152" height="100" patternUnits="userSpaceOnUse"><path d="M76 0l76 50-76 50L0 50Z" fill="currentColor"/></pattern></defs><rect width="100%" height="100%" fill="url(#fl-${key})"/></svg>`;
+  t.ch.forEach((c,j)=>{const i=j*8;
+    o+=`<div class="sign${t.cur<i?' later':''}" style="left:calc(50% + 200px);bottom:${ypos(i)-30}px"><div class="statue">${G[c[1]]}</div><h2>${c[0]}</h2><span class="soft small">${t.word} ${i+1} bis ${i+8}</span></div><div class="deco" style="left:calc(50% - 200px);bottom:${ypos(i+4)-34}px">${j%2?CLOCK:BOARD}</div>`});
+  for(let i=n-1;i>=0;i--){const g=i%8===7,st=i<t.cur?'done':i===t.cur?'cur':'',s=stepOf(t,i),fig=i===t.cur?'p':g?t.ch[i>>3][1]:'';
+    o+=`<button class="step ${st}${g?' goal':''}" data-step="${i}" aria-pressed="${i===sel}" aria-label="${t.word} ${i+1}, ${s[1]}${st==='done'?', geschafft':st?', hier bist du':''}" style="left:calc(50% + ${lane(i)*DX}px);bottom:${ypos(i)}px;z-index:${n-i}">${TILE}${fig?`<span class="stand">${G[fig]}</span>`:`<b>${i+1}</b>`}</button>`}
+  q('.map').innerHTML=o+'</div>';
+  q('.list').innerHTML=t.ch.map((c,j)=>`<div class="unit"><div><h2>${c[0]}</h2><p class="soft">${Math.max(0,Math.min(8,t.cur-j*8))} von 8 geschafft</p></div><div class="path">${c[3].map((s,k)=>{const i=j*8+k;return`<button data-step="${i}" aria-pressed="${i===sel}" class="${i===t.cur?'now':''}"><span>${i+1}</span><span class="soft">${s[0]}</span><span>${s[1]}</span><span class="${i<t.cur?'good':''}">${i<t.cur?'✓':i===t.cur?'Weiter':''}</span></button>`}).join('')}</div></div>`).join('');
+  const s=stepOf(t,sel),c=t.ch[sel>>3],dn=sel<t.cur;
+  q('.picked').innerHTML=`<p class="soft">${t.word} ${sel+1}, ${s[0]}</p><h2>${key==='puzzle'?c[0]:s[1]}</h2><p>${key==='puzzle'?s[1]:c[0]}</p>${key==='puzzle'?`<div class="pips" role="img" aria-label="${dn?5:sel===t.cur?t.sub:0} von 5 gelöst">${[0,1,2,3,4].map(k=>`<i class="${dn||sel===t.cur&&k<t.sub?'on':''}"></i>`).join('')}</div>`:''}<button class="b" data-run>${dn?'Wiederholen':sel===t.cur?(key==='puzzle'?'Rätsel lösen':'Weiterlernen'):'Hierher springen'}</button>`;
+  q('.prog').innerHTML=`<h2>${t.cur} von ${n} geschafft</h2><div class="meter"><span style="width:${t.cur/n*100}%"></span></div><div class="ranks">${t.ch.map((c,j)=>`<span class="${t.cur>=j*8+8?'got':''}"><span>${G[c[1]]}</span>${c[2]}</span>`).join('')}</div><p class="soft small" style="margin-top:14px">${t.cur<n?`Noch ${8-t.cur%8} bis zur Umwandlung: ${t.ch[t.cur>>3][2]}`:'Alle Umwandlungen geschafft'}</p>`;
+  $(key==='puzzle'?'.t-raetselwahl .txt':'.t-lernen .txt').textContent=`${t.word} ${Math.min(t.cur+1,n)} von ${n}`;
+}
+function center(key){const t=TR[key],m=$('#trail-'+key+' .map'),i=Math.min(t.sel,total(t)-1);m.scrollTop=m.scrollHeight-ypos(i)-m.clientHeight/2-60}
+const RUN={Lektion:'taktik',Quiz:'taktik',Spiel:'taktik',Partie:'spielen',Ausspielen:'spielen','Rückblick':'zuletzt',Meisterpartie:'zuletzt'};
+for(const key in TR){const root=$('#trail-'+key),t=TR[key];trail(key);
+  root.addEventListener('click',e=>{const st=e.target.closest('[data-step]'),v=e.target.closest('[data-v]');
+    if(v){const l=v.dataset.v==='list';root.querySelector('.map').hidden=l;root.querySelector('.list').hidden=!l;if(!l)center(key)}
+    if(st){const m=root.querySelector('.map'),y=m.scrollTop,inMap=m.contains(st);trail(key,+st.dataset.step);m.scrollTop=y;root.querySelector(`${inMap?'.map':'.list'} [data-step="${t.sel}"]`).focus({preventScroll:true})}
+    if(e.target.closest('[data-run]')){if(key==='puzzle')runPuzzle();else{const s=stepOf(t,t.sel)[0];if(s==='Rätsel'){puzzle(0);go('raetsel')}else go(RUN[s])}}})}
+function runPuzzle(){const t=TR.puzzle,sub=t.sel===t.cur?t.sub:0;puzzle((t.sel+sub)%3,{n:t.sel,sub});go('raetsel')}
+function solved(){const t=TR.puzzle,c=pctx;if(c.hit)return;c.hit=true;c.sub++;$('#dnext').hidden=false;$('#dnext').textContent='Nächstes Rätsel';
+  if(c.n===t.cur){t.sub=c.sub;if(t.sub===5){t.cur++;t.sub=0}}
+  if(c.sub===5){const up=c.n%8===7;$('#dnext').textContent='Weiter auf dem Weg';$('#dtext').insertAdjacentHTML('beforeend',`<p class="good" style="margin-top:12px"><strong>${up?'Umwandlung! Dein Bauer wird ein'+(t.ch[c.n>>3][1]==='q'?'e':'')+' '+t.ch[c.n>>3][2]:`Stufe ${c.n+1} geschafft`}.</strong></p>`);t.sel=Math.min(t.cur,total(t)-1)}
+  trail('puzzle')}
+$('#dnext').onclick=()=>{const c=pctx;if(c.sub>=5)return go('raetselwahl');puzzle((D.indexOf(dp)+1)%3,{n:c.n,sub:c.sub})};
+const go0=go;go=id=>{go0(id);if(id==='raetselwahl')center('puzzle');if(id==='lernen')center('learn')};
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+# Lässt sich jederzeit neu laden oder bauen
+node_modules/
+.tools/
+dist/
+release/
+# Einstellungen nur für diesen PC
+.claude/
