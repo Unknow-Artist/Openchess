@@ -38,6 +38,10 @@ export function App() {
   // Schritt, der in diesem Durchgang zum ersten Mal geschafft wurde
   const fresh = useRef<number | null>(null);
   const [reviews, setReviews] = useState<ReadonlyMap<string, ReviewCard>>(new Map());
+  // Aussortiertes behält seinen Termin, wird aber nirgends mehr gezeigt. So lässt es sich zurückholen.
+  const [dropped, setDropped] = useState<ReadonlySet<string>>(new Set());
+  const cards = useMemo(() => new Map([...reviews].filter(([id]) => !dropped.has(id))), [reviews, dropped]);
+  const drop = (ids: ReadonlySet<string>) => { setDropped(ids); void window.api.setSetting('dropped', [...ids]); };
   const [mistakes, setMistakes] = useState<ReadonlyMap<string, Mistake>>(new Map()), [loaded, setLoaded] = useState(false);
   const [solved, setSolved] = useState<ReadonlySet<string>>(new Set());
   const review = (id: string, clean: boolean) => {
@@ -46,7 +50,7 @@ export function App() {
     setReviews(m => { const n = new Map(m); if (card) n.set(id, card); else n.delete(id); return n; });
     void window.api.setReview(id, card);
   };
-  const due = dueIds(reviews, dayKey());
+  const due = dueIds(cards, dayKey());
   const runReview = () => go({ name: 'puzzle', run: { kind: 'review', ids: due.slice(0, ROUND) } });
   // Fehlversuche sind schon beim ersten Fehler vermerkt
   const solve = (id: string, clean: boolean) => { if (clean) review(id, true); if (isOwn(id)) return; setSolved(old => new Set(old).add(id)); void window.api.solvePuzzle(id, clean); };
@@ -68,6 +72,7 @@ export function App() {
     window.api.solvedPuzzles().then(ids => setSolved(new Set(ids))).catch(() => {});
     window.api.getSettings().then(s => {
       if (s.theme === 'light') setTheme('light');
+      if (Array.isArray(s.dropped)) setDropped(new Set(s.dropped as string[]));
       if (s.quest) setQuest(s.quest as { step: number; startedAt: string });
       if (s.options) setOptions({ ...DEFAULTS, ...(s.options as GameOptions) });
     }).finally(() => setReady(true));
@@ -136,13 +141,13 @@ export function App() {
       {screen.name === 'progress' && <ProgressScreen onPlay={() => go({ name: 'opponents' })} onPractice={practise} />}
       {screen.name === 'opponents' && <Opponents options={options} onChange={change} onStart={id => { useGame.getState().start({ ...options, opponentId: id }); go({ name: 'game' }); }} />}
       {screen.name === 'game' && <GameScreen key={game?.startedAt} quest={active && task ? { title: task.title, about: task.about, state: reached, finish: finish(active.step) } : undefined} onAgain={() => (active ? runLearn(active.step) : go({ name: 'opponents' }))} onReplay={game => go({ name: 'replay', game })} />}
-      {screen.name === 'trail' && <PuzzleTrail own={[...reviews.keys()].filter(isOwn).length} reviews={reviews} due={due.length} onReview={runReview} solved={solved} start={screen.step} onRun={run => go({ name: 'puzzle', run })} />}
-      {screen.name === 'puzzle' && <PuzzleScreen reviews={reviews} mistakes={mistakes} onMiss={id => review(id, false)} finish={screen.run.kind === 'learn' ? finish(screen.run.step) : undefined} onAll={() => screen.run.kind === 'learn' && learn(screen.run.step)} run={screen.run} solved={solved} onSolve={solve} onBack={step => go(screen.run.kind === 'tactic' ? { name: 'tactics' } : screen.run.kind === 'learn' ? { name: 'learn' } : { name: 'trail', step })} />}
+      {screen.name === 'trail' && <PuzzleTrail dropped={reviews.size - cards.size} onRestore={() => drop(new Set())} own={[...cards.keys()].filter(isOwn).length} reviews={cards} due={due.length} onReview={runReview} solved={solved} start={screen.step} onRun={run => go({ name: 'puzzle', run })} />}
+      {screen.name === 'puzzle' && <PuzzleScreen onDrop={(id, out) => drop(new Set(out ? [...dropped, id] : [...dropped].filter(x => x !== id)))} reviews={cards} mistakes={mistakes} onMiss={id => review(id, false)} finish={screen.run.kind === 'learn' ? finish(screen.run.step) : undefined} onAll={() => screen.run.kind === 'learn' && learn(screen.run.step)} run={screen.run} solved={solved} onSolve={solve} onBack={step => go(screen.run.kind === 'tactic' ? { name: 'tactics' } : screen.run.kind === 'learn' ? { name: 'learn' } : { name: 'trail', step })} />}
       {screen.name === 'learn' && <LearnTrail learned={learned} start={screen.step} onRun={runLearn} />}
       {screen.name === 'learnstep' && <LearnStepScreen key={screen.step} step={screen.step} done={learned.has(LEARN_STEPS[screen.step].id)} onDone={() => learn(screen.step)} finish={finish(screen.step)} onPlay={() => go({ name: 'opponents' })} />}
       {screen.name === 'tactics' && <Tactics solved={solved} onRun={run => go({ name: 'puzzle', run })} />}
       {screen.name === 'history' && <History onPlay={() => go({ name: 'opponents' })} onOpen={game => go({ name: 'replay', game })} onResume={g => { useGame.getState().resume(g); go({ name: 'game' }); }} />}
-      {screen.name === 'replay' && <Review game={screen.game} kept={[...mistakes.values()].filter(m => m.startedAt === screen.game.startedAt && reviews.has(m.id)).length} onDone={() => setAnalysed(screen.game)} />}
+      {screen.name === 'replay' && <Review game={screen.game} kept={[...mistakes.values()].filter(m => m.startedAt === screen.game.startedAt && cards.has(m.id)).length} onDone={() => setAnalysed(screen.game)} />}
     </div>
   </main>;
 }

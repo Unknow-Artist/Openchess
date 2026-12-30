@@ -12,15 +12,18 @@ import { OwnMistake } from './OwnMistake';
 import { Promotion } from './Promotion';
 
 export type PuzzleRun = { kind: 'step'; step: number } | { kind: 'daily'; day: number; level: number } | { kind: 'tactic'; motif: number; level: number } | { kind: 'learn'; step: number; set: number } | { kind: 'review'; ids: string[] };
-interface Props { run: PuzzleRun; solved: ReadonlySet<string>; reviews: ReadonlyMap<string, ReviewCard>; mistakes: ReadonlyMap<string, Mistake>; onSolve(id: string, clean: boolean): void; /** Erster Fehlversuch oder erste Hilfe */ onMiss(id: string): void; onBack(step?: number): void; /** Nur Lernweg: Abschluss des Schritts */ finish?: React.ReactNode; onAll?(): void }
+interface Props { run: PuzzleRun; solved: ReadonlySet<string>; reviews: ReadonlyMap<string, ReviewCard>; mistakes: ReadonlyMap<string, Mistake>; onSolve(id: string, clean: boolean): void; /** Erster Fehlversuch oder erste Hilfe */ onMiss(id: string): void; /** Nur Wiederholung: aussortieren oder zurückholen */ onDrop(id: string, drop: boolean): void; onBack(step?: number): void; /** Nur Lernweg: Abschluss des Schritts */ finish?: React.ReactNode; onAll?(): void }
 
-export function PuzzleScreen({ run, solved, reviews, mistakes, onSolve, onMiss, onBack, finish, onAll }: Props) {
+export function PuzzleScreen({ run, solved, reviews, mistakes, onSolve, onMiss, onDrop, onBack, finish, onAll }: Props) {
   const list = useMemo((): (Puzzle | Mistake)[] => (run.kind === 'step' ? stepPuzzles(run.step) : run.kind === 'learn' ? learnPuzzles(run.set) : run.kind === 'review' ? run.ids.flatMap(id => puzzleById(id) ?? mistakes.get(id) ?? []) : run.kind === 'tactic' ? tacticPuzzles(run.motif, run.level) : dailyPuzzles(new Date(run.day))), [run]);
   // Mit dem ersten ungelösten Rätsel beginnen, beim Wiederholen von vorn
   const [review] = useState(() => run.kind === 'review' || list.every(p => solved.has(p.id)));
   const [i, setI] = useState(() => (run.kind === 'daily' ? run.level : review ? 0 : list.findIndex(p => !solved.has(p.id))));
   const [won, setWon] = useState(false), p = list[i];
-  const [cleans, setCleans] = useState<boolean[]>([]), card = reviews.get(p.id), again = card && daysUntil(dayKey(), card.due);
+  const [cleans, setCleans] = useState<Record<string, boolean>>({}), card = reviews.get(p.id), again = card && daysUntil(dayKey(), card.due);
+
+  // Aussortiert in dieser Runde. Das letzte lässt sich sofort zurückholen.
+  const [dropped, setDropped] = useState<ReadonlySet<string>>(new Set()), [last, setLast] = useState<number | null>(null), [over, setOver] = useState(false);
 
   // Stufen und Taktik-Reihen laufen der Reihe nach, die täglichen Rätsel sind frei wählbar
   const series = run.kind !== 'daily', size = list.length;
@@ -31,22 +34,28 @@ export function PuzzleScreen({ run, solved, reviews, mistakes, onSolve, onMiss, 
   const chapter = CHAPTERS[step >> 3], cur = currentStep(solved);
 
   const own = 'prior' in p, it = own ? 'Diese Stellung' : 'Dieses Rätsel';
-  const note = !won ? null : cleans.at(-1) ? (run.kind !== 'review' ? null : again ? `Auf Anhieb richtig! Zur Sicherheit kommt ${own ? 'sie' : 'es'} ${inDays(again)} noch einmal.` : `Das sitzt. ${it} kommt nicht mehr wieder.`) : again ? `${it} kommt ${inDays(again)} zur Wiederholung.` : null;
-  const solvedNow = (clean: boolean) => { setWon(true); setCleans([...cleans, clean]); onSolve(p.id, clean); };
+  const note = !won ? null : cleans[p.id] ? (run.kind !== 'review' ? null : again ? `Auf Anhieb richtig! Zur Sicherheit kommt ${own ? 'sie' : 'es'} ${inDays(again)} noch einmal.` : `Das sitzt. ${it} kommt nicht mehr wieder.`) : again ? `${it} kommt ${inDays(again)} zur Wiederholung.` : null;
+  const solvedNow = (clean: boolean) => { setWon(true); setCleans({ ...cleans, [p.id]: clean }); setLast(null); onSolve(p.id, clean); };
   const toNext = <button className="b p" autoFocus onClick={() => { setWon(false); setI(next); }}>{'prior' in (list[next] ?? p) ? 'Nächste Stellung' : 'Nächstes Rätsel'}</button>;
-  const roundDone = <div className="panel coach"><h2>Runde geschafft</h2><p>{cleans.filter(Boolean).length} von {size} auf Anhieb gelöst.</p></div>;
+  const left = size - dropped.size, home = <button className="b p" autoFocus onClick={() => onBack()}>Zum Rätselweg</button>;
+  const drop = () => { onDrop(p.id, true); setDropped(new Set(dropped).add(p.id)); setLast(i); setWon(false); if (next >= 0) setI(next); else setOver(true); };
+  const undo = () => { const id = list[last!].id; onDrop(id, false); setDropped(new Set([...dropped].filter(x => x !== id))); setI(last!); setLast(null); setWon(false); setOver(false); };
+  const undoBar = last !== null && <div className="panel undo" role="status"><span>Aussortiert. Das kommt nicht mehr wieder.</span><button className="b" onClick={undo}>Rückgängig</button></div>;
+  const dropRow = run.kind === 'review' && <>{undoBar}<div className="btns"><button className="b" onClick={drop}>Nicht mehr üben</button></div></>;
+  const roundDone = <div className="panel coach"><h2>Runde geschafft</h2><p>{left ? `${list.filter(x => cleans[x.id] && !dropped.has(x.id)).length} von ${left} auf Anhieb gelöst.` : 'Du hast alles aussortiert.'}</p></div>;
+  if (over) return <div className="narrow">{roundDone}{undoBar}<div className="btns">{home}</div></div>;
   if ('prior' in p) return <OwnMistake key={p.id} mistake={p} label={`Wiederholung, Aufgabe ${i + 1} von ${size}`} note={note} onMiss={() => onMiss(p.id)} onSolved={solvedNow}
-    after={won && <>{stepDone && roundDone}<div className="btns">{next >= 0 ? toNext : <button className="b p" autoFocus onClick={() => onBack()}>Zum Rätselweg</button>}</div></>} />;
+    after={<>{won && <>{stepDone && roundDone}<div className="btns">{next >= 0 ? toNext : home}</div></>}{dropRow}</>} />;
 
   return <Solve key={p.id} puzzle={p} theme={run.kind === 'tactic' ? MOTIFS[run.motif]?.theme : undefined} label={run.kind === 'review' ? `Wiederholung, Aufgabe ${i + 1} von ${size}` : run.kind === 'step' ? `Stufe ${run.step + 1}, Rätsel ${i + 1} von ${size}` : run.kind === 'learn' ? `Schritt ${run.step + 1}, Rätsel ${i + 1} von ${size}` : run.kind === 'tactic' ? `${TACTIC_LEVELS[run.level]}, Rätsel ${i + 1} von ${size}` : `Tägliches Rätsel, ${DAILY_LEVELS[i]}`}
     sub={run.kind === 'review' ? 'Das hat beim letzten Mal nicht auf Anhieb geklappt' : run.kind === 'step' ? `${chapter.title}, ${LEVELS[step % 8]}` : run.kind === 'learn' ? LEARN_STEPS[run.step].title : run.kind === 'tactic' ? (MOTIFS[run.motif]?.name ?? 'Gemischt, das Motiv verrate ich nicht') : new Date(run.day).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}
     onMiss={() => onMiss(p.id)} onSolved={solvedNow}
     note={note}
-    after={won && (finish && stepDone ? finish : <>
+    after={<>{won && (finish && stepDone ? finish : <>
       {promoted ? <Promoted piece={chapter.piece} rank={chapter.rank} />
         : stepDone && run.kind === 'review' ? roundDone
         : stepDone && <div className="panel coach"><h2>{run.kind === 'tactic' ? `${MOTIFS[run.motif]?.name ?? 'Gemischt'}, ${TACTIC_LEVELS[run.level]}: geschafft` : `Stufe ${step + 1} geschafft`}</h2></div>}
-      <div className="btns">{next >= 0 ? toNext : <button className="b p" autoFocus onClick={() => onBack(run.kind === 'step' ? Math.min(cur, STEPS - 1) : undefined)}>{run.kind === 'step' ? 'Weiter auf dem Weg' : run.kind === 'tactic' ? 'Zurück zur Taktik' : 'Zum Rätselweg'}</button>}</div></>)} />;
+      <div className="btns">{next >= 0 ? toNext : <button className="b p" autoFocus onClick={() => onBack(run.kind === 'step' ? Math.min(cur, STEPS - 1) : undefined)}>{run.kind === 'step' ? 'Weiter auf dem Weg' : run.kind === 'tactic' ? 'Zurück zur Taktik' : 'Zum Rätselweg'}</button>}</div></>)}{dropRow}</>} />;
 }
 
 type Note = 'start' | 'right' | 'wrong';

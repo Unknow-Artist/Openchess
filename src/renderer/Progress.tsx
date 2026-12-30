@@ -59,7 +59,7 @@ export function ProgressScreen({ onPlay, onPractice }: { onPlay(): void; onPract
     <div className="head"><h1>Fortschritt</h1></div>
     {failed ? <div className="panel coach warn" role="alert"><h2>Stockfish antwortet nicht</h2><div className="btns" style={{ marginTop: 12 }}><button className="b p" onClick={() => setRun(run + 1)}>Nochmal versuchen</button></div></div>
       : left > 0 && <div className="panel" role="status"><h2>{left === 1 ? 'Ich werte noch eine Partie aus …' : `Ich werte noch ${left} Partien aus …`}</h2><progress value={p.judged} max={total} aria-label="Fortschritt der Auswertung" /></div>}
-    <div className="prog">
+    <div className="overview">
       <section className="panel" aria-labelledby="p-elo"><h2 id="p-elo">Spielstärke</h2>
         {elo === undefined ? <p className="soft">Spiel eine Partie gegen einen Bot. Partien mit dem Coach zählen hier nicht, weil er dir hilft.</p>
           : <><p className="big">{elo} <span>Elo</span></p><p className="soft">Grob geschätzt aus {p.elo.length} {p.elo.length === 1 ? 'Partie' : 'Partien'} gegen Bots: {p.wins} {p.wins === 1 ? 'Sieg' : 'Siege'}, {p.draws} Remis, {p.losses} {p.losses === 1 ? 'Niederlage' : 'Niederlagen'}</p>

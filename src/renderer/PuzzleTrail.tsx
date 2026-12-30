@@ -8,7 +8,7 @@ import type { PuzzleRun } from './PuzzleScreen';
 const dayBefore = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return d; };
 const MAX_BACK = 30;
 
-export function PuzzleTrail({ own, solved, reviews, due, onReview, start, onRun }: { /** Gemerkte Fehler aus eigenen Partien */ own: number; reviews: ReadonlyMap<string, ReviewCard>; due: number; onReview(): void; solved: ReadonlySet<string>; start?: number; onRun(r: PuzzleRun): void }) {
+export function PuzzleTrail({ own, dropped, onRestore, solved, reviews, due, onReview, start, onRun }: { /** Gemerkte Fehler aus eigenen Partien */ own: number; /** Aussortierte Aufgaben */ dropped: number; onRestore(): void; reviews: ReadonlyMap<string, ReviewCard>; due: number; onReview(): void; solved: ReadonlySet<string>; start?: number; onRun(r: PuzzleRun): void }) {
   const current = currentStep(solved), [sel, setSel] = useState(start ?? Math.min(current, STEPS - 1)), [back, setBack] = useState(0);
   const day = dayBefore(back), got = stepCount(sel, solved), chapter = CHAPTERS[sel >> 3];
   const soonest = [...reviews.values()].map(c => c.due).sort()[0];
@@ -19,7 +19,8 @@ export function PuzzleTrail({ own, solved, reviews, due, onReview, start, onRun 
       <button className="b" onClick={() => onRun({ kind: 'step', step: sel })}>{got === PER_STEP ? 'Wiederholen' : got || sel === current ? 'Rätsel lösen' : 'Hierher springen'}</button></>}
     extra={<><div className={`panel${due ? ' coach' : ''}`}><h2>Wiederholen</h2>
       <p>{due ? `${due} ${due === 1 ? 'Aufgabe ist' : 'Aufgaben sind'} heute fällig.${due > ROUND ? ` Eine Runde hat höchstens ${ROUND}.` : ''}` : reviews.size ? `${reviews.size} gemerkt${own ? `, davon ${own} aus deinen Partien` : ''}. Das nächste kommt ${inDays(daysUntil(dayKey(), soonest))}.` : 'Klappt ein Rätsel nicht auf Anhieb, kommt es hier nach zwei Tagen wieder. Große Fehler aus deinen Partien auch.'}</p>
-      {due > 0 && <button className="b p" style={{ marginTop: 14 }} onClick={onReview}>Jetzt üben</button>}</div>
+      {due > 0 && <button className="b p" style={{ marginTop: 14 }} onClick={onReview}>Jetzt üben</button>}
+      {dropped > 0 && <p className="soft small dropped">{dropped} aussortiert. <button onClick={onRestore}>{dropped === 1 ? 'Zurückholen' : 'Alle zurückholen'}</button></p>}</div>
       <div className="panel"><h2>Tägliche Rätsel</h2>
       <div className="daynav"><button className="b" aria-label="Einen Tag zurück" disabled={back >= MAX_BACK} onClick={() => setBack(back + 1)}>←</button><span className="soft">{back === 0 ? 'Heute, ' : back === 1 ? 'Gestern, ' : ''}{day.toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}</span><button className="b" aria-label="Einen Tag vor" disabled={!back} onClick={() => setBack(back - 1)}>→</button></div>
       <div className="today">{dailyPuzzles(day).map((p, i) => <button key={p.id} onClick={() => onRun({ kind: 'daily', day: day.getTime(), level: i })}><span className="glyph"><Piece kind={(['p', 'n', 'q'] as const)[i]} /></span><span>{goal(p)}<br /><span className="soft small">{DAILY_LEVELS[i]}</span></span><span className="good">{solved.has(p.id) ? '✓' : ''}</span></button>)}</div></div></>} />;

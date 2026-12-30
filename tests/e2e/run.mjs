@@ -286,6 +286,31 @@ const scenarios = {
     await btn('← Hauptmenü').click(); await page.waitForTimeout(300); await btn('Hell anzeigen').click(); await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1024, 700)); await page.waitForTimeout(500); await shot('menue-klein');
     await open(); await page.locator('.bars').waitFor(); await page.waitForTimeout(400); await shot('klein'); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'seitlich abgeschnitten');
   },
+  async aussortieren() {
+    const { trail } = JSON.parse(readFileSync('src/shared/puzzles.json', 'utf8')), away = () => btn('Nicht mehr üben'), at = t => page.getByText(`Aufgabe ${t}`).waitFor();
+    await page.waitForTimeout(300); await app.close();
+    const d = new DatabaseSync(join(data, 'openchess.db')), own = { id: 'p:test', startedAt: '2026-12-28T10:00:00Z', opponentId: 'nora', color: 'white', prior: ['e2e4', 'e7e5', 'd1h5', 'b8c6'], played: 'h5f7', san: 'Dxf7+', text: 'Deine Dame auf f7 ist nicht gedeckt.', cp: 28, best: 'f1c4', bestSan: 'Lc4', line: ['Lc4'] };
+    const game = d.prepare("insert into games (started_at,player_color,opponent_id,result,end_reason,mined) values ('2026-12-28T10:00:00Z','white','nora','0-1','Aufgabe',1)").run().lastInsertRowid;
+    d.prepare('insert into mistakes values (?,?,?)').run(own.id, game, JSON.stringify(own));
+    for (const [id, due] of [[own.id, '2026-12-01'], [trail[0][0], '2026-12-02'], [trail[1][0], '2026-12-03']]) d.prepare('insert into reviews values (?,0,?)').run(id, due); d.close();
+    await launch(); await page.getByText('3 Aufgaben warten').waitFor(); await page.locator('.duebar').click(); await at('1 von 3'); await page.waitForTimeout(400); await shot('knopf');
+    // Eigene Stellung raus, zurückholen, wieder raus
+    await away().click(); await at('2 von 3'); await page.getByText('Aussortiert.').waitFor(); await page.waitForTimeout(200); await shot('raus');
+    await btn('Rückgängig').click(); await at('1 von 3'); await page.getByText('Finde einen besseren Zug').waitFor(); assert.equal(await btn('Rückgängig').count(), 0); await away().click(); await at('2 von 3');
+    // Rätsel lösen: Der Hinweis zum Zurückholen verschwindet, dann das letzte aussortieren
+    const [, fen, moves] = trail[0]; black = fen.split(' ')[1] === 'w'; await page.getByText('Du bist am Zug').waitFor(); await page.waitForTimeout(400); await move(moves.split(' ')[1]); black = false;
+    await page.getByRole('heading', { name: 'Gelöst!' }).waitFor(); assert.equal(await btn('Rückgängig').count(), 0); await btn('Nächstes Rätsel').click(); await at('3 von 3');
+    await away().click(); await page.getByText('1 von 1 auf Anhieb gelöst').waitFor(); await page.waitForTimeout(200); await shot('ende');
+    await btn('Zum Rätselweg').click(); await page.getByText('1 gemerkt. Das nächste kommt in 5 Tagen').waitFor(); await page.getByText('2 aussortiert.').scrollIntoViewIfNeeded(); await page.waitForTimeout(400); await shot('weg');
+    const box = t => page.getByText(t).first().boundingBox(), ranks = await box('Springer'), rest = await box('bis dein Bauer umgewandelt wird'); assert.ok(rest.y >= ranks.y + ranks.height - 1, 'Fortschrittskasten überlappt');
+    assert.equal(query('select count(*) n from reviews')[0].n, 3, 'Termine sollen erhalten bleiben');
+    // Bleibt nach dem Neustart weg und lässt sich zurückholen
+    await page.waitForTimeout(300); await app.close(); await launch(); assert.equal(await page.locator('.duebar').count(), 0);
+    await btn('Rätsel', false).first().click(); await btn('Alle zurückholen').click(); await page.getByText('2 Aufgaben sind heute fällig').waitFor(); await btn('← Hauptmenü').click(); await page.getByText('2 Aufgaben warten').waitFor();
+    // Alles aussortieren. In normalen Rätseln gibt es den Knopf nicht.
+    await page.locator('.duebar').click(); await at('1 von 2'); await away().click(); await at('2 von 2'); await away().click(); await page.getByText('Du hast alles aussortiert.').waitFor();
+    await btn('Rückgängig').click(); await at('2 von 2'); await btn('← Rätselweg').click(); await btn('Rätsel lösen').click(); await page.getByText('Du bist am Zug').waitFor(); assert.equal(await away().count(), 0);
+  },
   async taktik() {
     const { tactics } = JSON.parse(readFileSync('src/shared/puzzles.json', 'utf8'));
     const solve = async ([, fen, moves]) => {
