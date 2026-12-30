@@ -18,7 +18,8 @@ import { Review } from './Review';
 import type { Practice } from '../core/progress';
 import { ProgressScreen } from './Progress';
 import { Menu } from './Menu';
-import { play, setSound } from './sound';
+import { play, setSound, setVolume } from './sound';
+import { Gear, Settings, type Prefs } from './Settings';
 import { Opponents } from './Opponents';
 
 export type Screen = { name: 'tactics' | 'menu' | 'opponents' | 'game' | 'history' | 'progress' } | { name: 'trail' | 'learn'; step?: number } | { name: 'learnstep'; step: number } | { name: 'puzzle'; run: PuzzleRun } | { name: 'replay'; game: GameRecord };
@@ -29,7 +30,7 @@ const DEFAULTS: GameOptions = { opponentId: 'nora', coach: false, strength: 'pas
 
 export function App() {
   const [screen, setScreen] = useState<Screen>({ name: 'menu' });
-  const [theme, setTheme] = useState('dark'), [sound, setSoundOn] = useState(true);
+  const [prefs, setPrefs] = useState<Prefs>({ sound: true, effects: true, music: true, volume: 100, theme: 'dark' }), [settings, setSettings] = useState(false), { theme } = prefs;
   const [options, setOptions] = useState(DEFAULTS);
   const [ready, setReady] = useState(false);
   const [learned, setLearned] = useState<ReadonlySet<string>>(new Set());
@@ -72,8 +73,9 @@ export function App() {
     }).catch(() => {});
     window.api.solvedPuzzles().then(ids => setSolved(new Set(ids))).catch(() => {});
     window.api.getSettings().then(s => {
-      if (s.theme === 'light') setTheme('light');
-      if (s.sound === false) { setSoundOn(false); setSound(false); }
+      // Wer die Töne vor 0.16.0 ausgeschaltet hat, bekommt auch keine Effekte
+      const p: Prefs = { sound: s.sound !== false, effects: (s.effects ?? s.sound) !== false, music: (s.music ?? s.sound) !== false, volume: typeof s.volume === 'number' ? s.volume : 100, theme: s.theme === 'light' ? 'light' : 'dark' };
+      setPrefs(p); setSound('sound', p.sound); setSound('effects', p.effects); setVolume(p.volume); setSound('music', p.music);
       if (Array.isArray(s.dropped)) setDropped(new Set(s.dropped as string[]));
       if (s.quest) setQuest(s.quest as { step: number; startedAt: string });
       if (s.options) setOptions({ ...DEFAULTS, ...(s.options as GameOptions) });
@@ -86,9 +88,20 @@ export function App() {
     scrollTo(0, 0);
   }, []);
   const change = (o: Partial<GameOptions>) => setOptions(old => { const n = { ...old, ...o }; void window.api.setSetting('options', n); return n; });
-  // Beim Einschalten gleich einen Zug hören lassen
-  const toggleSound = () => { const v = !sound; setSoundOn(v); setSound(v); if (v) play('move'); void window.api.setSetting('sound', v); };
-  const toggleTheme = () => { const t = theme === 'dark' ? 'light' : 'dark'; setTheme(t); void window.api.setSetting('theme', t); };
+  const setPref = (c: Partial<Prefs>) => {
+    // Wer bei Lautstärke 0 einschaltet, soll auch etwas hören
+    if ((c.sound || c.effects || c.music) && !prefs.volume) c = { ...c, volume: 50 };
+    setPrefs({ ...prefs, ...c });
+    // Alle Schalter speichern, damit sie nach dem Neustart unabhängig bleiben
+    for (const [k, v] of Object.entries({ sound: prefs.sound, effects: prefs.effects, music: prefs.music, ...c })) void window.api.setSetting(k, v);
+    if (c.volume !== undefined) setVolume(c.volume);
+    if (c.sound !== undefined) setSound('sound', c.sound);
+    if (c.effects !== undefined) setSound('effects', c.effects);
+    if (c.music !== undefined) setSound('music', c.music);
+    // Beim Einschalten gleich eine Probe
+    if (c.sound) play('move');
+    if (c.effects) play('right');
+  };
 
   // Neue Partien im Hintergrund nach großen Fehlern durchsuchen, aber nie, während du spielst oder Stockfish für dich rechnet
   const latest = useRef(reviews); latest.current = reviews;
@@ -129,19 +142,23 @@ export function App() {
 
   const parent: [Screen['name'], string] | null = screen.name === 'puzzle' && screen.run.kind === 'tactic' ? ['tactics', 'Taktik'] : active || (screen.name === 'puzzle' && screen.run.kind === 'learn') ? ['learn', 'Lernweg'] : PARENT[screen.name];
   useEffect(() => {
-    const f = (e: KeyboardEvent) => { if (e.key === 'Escape' && parent && !document.querySelector('.modal,.promo')) go({ name: parent[0] } as Screen); };
-    addEventListener('keydown', f);
-    return () => removeEventListener('keydown', f);
-  }, [parent, go]);
+    // Esc öffnet die Einstellungen. Ist schon etwas offen, schließt es zuerst das.
+    // Zuerst dran sein (capture), sonst ist das andere Fenster schon weg. Ohne preventDefault ginge der Dialog sofort wieder zu.
+    const f = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.repeat && !document.querySelector('.modal,.promo,dialog')) { e.preventDefault(); setSettings(true); } };
+    addEventListener('keydown', f, true);
+    return () => removeEventListener('keydown', f, true);
+  }, []);
 
   if (!ready) return null;
   return <main>
     {parent && <nav className="top" aria-label="Zurück">
       <button className="b" onClick={() => go({ name: parent[0] } as Screen)}>← {parent[1]}</button>
       {parent[0] !== 'menu' && <button className="b" onClick={() => go({ name: 'menu' })}>Hauptmenü</button>}
-    <button className="b soundtoggle" onClick={toggleSound}>{sound ? 'Töne ausschalten' : 'Töne einschalten'}</button></nav>}
+    </nav>}
+    <Gear onClick={() => setSettings(true)} />
+    {settings && <Settings prefs={prefs} clock={screen.name === 'game' && !!game && !game.result && game.whiteMs !== null} onChange={setPref} onTry={() => play(prefs.sound ? 'move' : 'right')} onClose={() => setSettings(false)} />}
     <div className="screen" key={screen.name}>
-      {screen.name === 'menu' && <Menu due={due.length} onReview={runReview} sound={sound} onSound={toggleSound} theme={theme} learnText={currentLearn(learned) < LEARN_STEPS.length ? `Schritt ${currentLearn(learned) + 1} von ${LEARN_STEPS.length}` : 'Ganzer Weg geschafft'} onLearn={() => go({ name: 'learn' })} puzzleText={currentStep(solved) < STEPS ? `Stufe ${currentStep(solved) + 1} von ${STEPS}` : 'Ganzer Weg geschafft'} tacticText={tacticTotal(solved)[0] ? `${tacticTotal(solved)[0]} von ${tacticTotal(solved)[1]} gelöst` : 'Gabel, Spieß und mehr'} onTactics={() => go({ name: 'tactics' })} onPuzzles={() => go({ name: 'trail' })} onTheme={toggleTheme} onCoach={() => { change({ coach: true }); go({ name: 'opponents' }); }} onPlay={time => { change(time ? { coach: false, time } : { coach: false }); go({ name: 'opponents' }); }} onHistory={() => go({ name: 'history' })} onProgress={() => go({ name: 'progress' })} />}
+      {screen.name === 'menu' && <Menu due={due.length} onReview={runReview} theme={theme} learnText={currentLearn(learned) < LEARN_STEPS.length ? `Schritt ${currentLearn(learned) + 1} von ${LEARN_STEPS.length}` : 'Ganzer Weg geschafft'} onLearn={() => go({ name: 'learn' })} puzzleText={currentStep(solved) < STEPS ? `Stufe ${currentStep(solved) + 1} von ${STEPS}` : 'Ganzer Weg geschafft'} tacticText={tacticTotal(solved)[0] ? `${tacticTotal(solved)[0]} von ${tacticTotal(solved)[1]} gelöst` : 'Gabel, Spieß und mehr'} onTactics={() => go({ name: 'tactics' })} onPuzzles={() => go({ name: 'trail' })} onCoach={() => { change({ coach: true }); go({ name: 'opponents' }); }} onPlay={time => { change(time ? { coach: false, time } : { coach: false }); go({ name: 'opponents' }); }} onHistory={() => go({ name: 'history' })} onProgress={() => go({ name: 'progress' })} />}
       {screen.name === 'progress' && <ProgressScreen onPlay={() => go({ name: 'opponents' })} onPractice={practise} />}
       {screen.name === 'opponents' && <Opponents options={options} onChange={change} onStart={id => { useGame.getState().start({ ...options, opponentId: id }); go({ name: 'game' }); }} />}
       {screen.name === 'game' && <GameScreen key={game?.startedAt} quest={active && task ? { title: task.title, about: task.about, state: reached, finish: finish(active.step) } : undefined} onAgain={() => (active ? runLearn(active.step) : go({ name: 'opponents' }))} onReplay={game => go({ name: 'replay', game })} />}

@@ -5,6 +5,7 @@ import { endedEval } from '../core/review';
 import { isLegal, replay, standardUci, timeoutEnding, type Ending, type Snapshot } from '../core/rules';
 import { judge, type Verdict } from '../core/uci';
 import type { Analysis, Color, GameRecord, HelpKey } from '../shared/types';
+import { play } from './sound';
 
 export interface GameOptions { opponentId: string; coach: boolean; strength: Strength; color: Color | 'random'; time: string; helps: HelpKey[] }
 
@@ -78,6 +79,7 @@ export const useGame = create<State>((set, get) => {
     void window.api.cancelBot();
     const s = get(), g = s.game!;
     const won = e.result === '1/2-1/2' ? null : (e.result === '1-0') === (g.playerColor === 'white');
+    play(won === null ? 'draw' : won ? 'win' : 'lose');
     set({
       game: { ...g, whiteMs: timeLeft(s, 'white'), blackMs: timeLeft(s, 'black'), result: e.result, endReason: e.reason, finishedAt: new Date().toISOString() },
       thinking: false, since: null, hintLevel: 0, chance: null,

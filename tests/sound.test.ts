@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { replay } from '../src/core/rules';
-import { LENGTH, samples, soundFor, type Sound } from '../src/core/sound';
+import { gainFor, LENGTH, isEffect, samples, soundFor, type Effect, type Sound } from '../src/core/sound';
 
 const step = (moves: string, fen?: string) => { const m = moves.split(' '); return soundFor(replay(m.slice(0, -1), fen), replay(m, fen)); };
 describe('Töne', () => {
@@ -21,10 +21,13 @@ describe('Töne', () => {
     expect(soundFor(at(''), at('e2e4 e7e5'))).toBeNull();
     expect(soundFor(at('e2e4'), at('d2d4'))).toBeNull();
   });
+  it('rechnet den Regler in Verstärkung um', () => {
+    expect([0, 50, 100].map(gainFor)).toEqual([0, 0.25, 1]); expect(gainFor(250)).toBe(1); expect(gainFor(-5)).toBe(0);
+  });
   it('ist kurz, hörbar, übersteuert nicht und endet weich', () => {
-    for (const kind of Object.keys(LENGTH) as Sound[]) for (const rate of [44100, 48000]) {
+    for (const kind of Object.keys(LENGTH) as (Sound | Effect)[]) for (const rate of [44100, 48000]) {
       const s = samples(kind, rate), peak = s.reduce((a, x) => Math.max(a, Math.abs(x)), 0);
-      expect(s.length / rate).toBeLessThan(0.5); expect(peak).toBeGreaterThan(0.2); expect(peak).toBeLessThan(0.95); expect(Math.abs(s.at(-1)!)).toBeLessThan(0.001);
+      expect(s.length / rate).toBeLessThan(isEffect(kind) ? 1.05 : 0.5); expect(peak).toBeGreaterThan(0.2); expect(peak).toBeLessThan(0.95); expect(Math.abs(s.at(-1)!)).toBeLessThan(0.001);
     }
   });
 });

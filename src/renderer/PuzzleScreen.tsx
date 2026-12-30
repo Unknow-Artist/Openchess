@@ -10,6 +10,7 @@ import { Board } from './Board';
 import { Promoted } from './Finish';
 import { OwnMistake } from './OwnMistake';
 import { Promotion } from './Promotion';
+import { play as sound } from './sound';
 
 export type PuzzleRun = { kind: 'step'; step: number } | { kind: 'daily'; day: number; level: number } | { kind: 'tactic'; motif: number; level: number } | { kind: 'learn'; step: number; set: number } | { kind: 'review'; ids: string[] };
 interface Props { run: PuzzleRun; solved: ReadonlySet<string>; reviews: ReadonlyMap<string, ReviewCard>; mistakes: ReadonlyMap<string, Mistake>; onSolve(id: string, clean: boolean): void; /** Erster Fehlversuch oder erste Hilfe */ onMiss(id: string): void; /** Nur Wiederholung: aussortieren oder zurückholen */ onDrop(id: string, drop: boolean): void; onBack(step?: number): void; /** Nur Lernweg: Abschluss des Schritts */ finish?: React.ReactNode; onAll?(): void }
@@ -35,7 +36,7 @@ export function PuzzleScreen({ run, solved, reviews, mistakes, onSolve, onMiss, 
 
   const own = 'prior' in p, it = own ? 'Diese Stellung' : 'Dieses Rätsel';
   const note = !won ? null : cleans[p.id] ? (run.kind !== 'review' ? null : again ? `Auf Anhieb richtig! Zur Sicherheit kommt ${own ? 'sie' : 'es'} ${inDays(again)} noch einmal.` : `Das sitzt. ${it} kommt nicht mehr wieder.`) : again ? `${it} kommt ${inDays(again)} zur Wiederholung.` : null;
-  const solvedNow = (clean: boolean) => { setWon(true); setCleans({ ...cleans, [p.id]: clean }); setLast(null); onSolve(p.id, clean); };
+  const solvedNow = (clean: boolean) => { sound('right'); setWon(true); setCleans({ ...cleans, [p.id]: clean }); setLast(null); onSolve(p.id, clean); };
   const toNext = <button className="b p" autoFocus onClick={() => { setWon(false); setI(next); }}>{'prior' in (list[next] ?? p) ? 'Nächste Stellung' : 'Nächstes Rätsel'}</button>;
   const left = size - dropped.size, home = <button className="b p" autoFocus onClick={() => onBack()}>Zum Rätselweg</button>;
   const drop = () => { onDrop(p.id, true); setDropped(new Set(dropped).add(p.id)); setLast(i); setWon(false); if (next >= 0) setI(next); else setOver(true); };
@@ -77,7 +78,7 @@ function Solve({ puzzle: p, theme, label, sub, onSolved, onMiss, note: extra, af
   const miss = () => { if (clean) { setClean(false); onMiss(); } };
   const play = (uci: string) => {
     if (!mine) return;
-    if (!isSolution(p, n, uci)) { setTried(uci); setNote('wrong'); miss(); return; }
+    if (!isSolution(p, n, uci)) { setTried(uci); setNote('wrong'); sound('wrong'); miss(); return; }
     setHelp(0); setNote('right');
     const mate = uci !== p.moves[n] && replay([...p.moves.slice(0, n), uci], p.fen).ending;
     // Ein anderes Matt ist genauso gut

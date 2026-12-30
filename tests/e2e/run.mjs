@@ -20,6 +20,8 @@ async function launch() {
 }
 const shot = n => page.screenshot({ path: join(out, `${scenario}-${n}.png`) });
 const btn = (name, exact = true) => page.getByRole('button', { name, exact });
+const light = async () => { await btn('Einstellungen').click(); await page.getByRole('switch', { name: 'Dunkles Design' }).click(); await btn('Fertig').click(); };
+const back1 = () => page.locator('.top .b').first().click();
 let black = false;
 // Zwei Bilder abwarten: Das Brett zeichnet erst im nächsten Bild
 const painted = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -90,7 +92,7 @@ const scenarios = {
     console.log('Züge:', await plies(), query('select result, end_reason from games').map(x => ({ ...x })));
     await btn('Partie analysieren').click(); await btn('Anfang').click(); await page.keyboard.press('ArrowRight');
     assert.equal(await page.locator('.moves .cur').count(), 1); await shot('nachspielen');
-    await page.keyboard.press('Escape'); await page.getByText('Niederlage').first().waitFor(); await shot('verlauf');
+    await back1(); await page.getByText('Niederlage').first().waitFor(); await shot('verlauf');
   },
   async coach() {
     await btn('Mit dem Coach', false).click(); await shot('auswahl');
@@ -144,7 +146,7 @@ const scenarios = {
     await page.mouse.move(b.x + b.width * 10 / 14, b.y + 40); await page.locator('.curve .tip').waitFor(); await shot('kurve');
     await page.mouse.click(b.x + b.width * 10 / 14, b.y + 40); assert.equal(await page.locator('.moves .cur').innerText().then(t => t.startsWith('Dxg2')), true);
     // Zweites Öffnen ist sofort fertig
-    await page.keyboard.press('Escape'); await btn('Analysieren').nth(0).click(); await page.locator('.stats td strong').first().waitFor(); await page.waitForTimeout(150);
+    await back1(); await btn('Analysieren').nth(0).click(); await page.locator('.stats td strong').first().waitFor(); await page.waitForTimeout(150);
     assert.equal(await page.getByText('Ich werte deine Partie aus').count(), 0);
     // Als Schwarz und eine Partie ohne Fehler
     await btn('Hauptmenü').click(); await open(1); await page.getByText('Ich werte deine Partie aus').waitFor({ state: 'detached', timeout: 30000 }); await btn('Zum ersten wichtigen Moment').click(); await page.waitForTimeout(300); await shot('schwarz');
@@ -178,18 +180,18 @@ const scenarios = {
     assert.deepEqual(query('select clean from solved_puzzles order by solved_at').map(r => r.clean), [0, 1, 1, 1, 1]);
     // Vorspringen, Wiederholen, Liste
     await page.locator('.step').filter({ hasText: /^10$/ }).click(); await btn('Hierher springen').click(); await page.getByText('Stufe 10, Rätsel 1 von 5').waitFor(); await solve(trail[45]);
-    await page.keyboard.press('Escape'); await btn('Liste').click(); await shot('liste'); await page.locator('.path button').first().click(); await btn('Wiederholen').click(); await solve(trail[0]); await page.getByText('Rätsel 1 von 5').waitFor(); await btn('Nächstes Rätsel').click(); await page.getByText('Rätsel 2 von 5').waitFor();
+    await back1(); await btn('Liste').click(); await shot('liste'); await page.locator('.path button').first().click(); await btn('Wiederholen').click(); await solve(trail[0]); await page.getByText('Rätsel 1 von 5').waitFor(); await btn('Nächstes Rätsel').click(); await page.getByText('Rätsel 2 von 5').waitFor();
     // Tägliche Rätsel, auch das schwere
-    await page.keyboard.press('Escape'); const t = new Date(), day = Math.floor(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / 864e5) % 1000;
+    await back1(); const t = new Date(), day = Math.floor(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / 864e5) % 1000;
     await page.locator('.today button').nth(2).click(); await solve(daily[2][day]); await shot('taeglich'); await btn('Nächstes Rätsel').click(); await page.getByText('Tägliches Rätsel, Leicht').waitFor();
-    await page.keyboard.press('Escape'); assert.equal(await page.locator('.today .good', { hasText: '✓' }).count(), 1);
+    await back1(); assert.equal(await page.locator('.today .good', { hasText: '✓' }).count(), 1);
     await btn('Einen Tag zurück').click(); await page.getByText('Gestern').waitFor(); assert.equal(await page.locator('.today .good', { hasText: '✓' }).count(), 0);
     // Umwandlung: Stufen 1 bis 8 bis auf ein Rätsel lösen
     await btn('Hauptmenü', false).click(); await page.waitForTimeout(200); await app.close();
     const d = new DatabaseSync(join(data, 'openchess.db')); trail.slice(0, 39).forEach(r => d.prepare("insert or ignore into solved_puzzles values (?,'x',1)").run(r[0])); d.close();
     await launch(); await btn('Rätsel', false).first().click(); await btn('Rätsel lösen').click(); await solve(trail[39]); await page.getByText('Umwandlung!').waitFor(); await page.waitForTimeout(300); await shot('umwandlung');
     await btn('Weiter auf dem Weg').click(); await page.waitForTimeout(400); await shot('weg2');
-    await btn('Hauptmenü', false).click(); await btn('Hell anzeigen').click(); await btn('Rätsel', false).first().click(); await page.waitForTimeout(400); await shot('hell');
+    await btn('Hauptmenü', false).click(); await light(); await btn('Rätsel', false).first().click(); await page.waitForTimeout(400); await shot('hell');
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1024, 700)); await page.waitForTimeout(400); await shot('klein');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'seitlich abgeschnitten');
     assert.ok(await page.evaluate(() => { const m = document.querySelector('.map'), r = m.getBoundingClientRect().left + m.clientWidth; return [...document.querySelectorAll('.sign')].every(x => x.getBoundingClientRect().right <= r); }), 'Kapitelname abgeschnitten');
@@ -224,7 +226,7 @@ const scenarios = {
     await dueNow(`update reviews set stage = 3, due_on = '${day(-9)}' where puzzle_id = '${trail[0][0]}'; ` + trail.slice(20, 32).map(r => `insert into reviews values ('${r[0]}', 0, '${day(-1)}')`).join(';'));
     await page.getByText('13 Aufgaben warten').waitFor(); await btn('Rätsel').first().click(); await page.getByText('Eine Runde hat höchstens 10').waitFor(); await page.waitForTimeout(400); await shot('faellig');
     await btn('Jetzt üben').click(); await page.getByText('Aufgabe 1 von 10').waitFor(); await solve(trail[0]); await page.getByText('Das sitzt.').waitFor(); assert.equal(cards().some(c => c.id === trail[0][0]), false);
-    await btn('Hauptmenü').click(); await page.getByText('12 Aufgaben warten').waitFor(); await btn('Hell anzeigen').click();
+    await btn('Hauptmenü').click(); await page.getByText('12 Aufgaben warten').waitFor(); await light();
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1024, 700)); await page.waitForTimeout(500); await shot('klein');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'seitlich abgeschnitten');
   },
@@ -283,7 +285,7 @@ const scenarios = {
     await btn('Jetzt üben').click(); await page.getByText('Finde die hängende Figur').waitFor(); await btn('Hauptmenü').click(); await page.waitForTimeout(400);
     // Dieselbe Zahl wie bei der Gegnerwahl, und beim zweiten Öffnen sofort fertig
     await open(); await page.locator('.bars').waitFor(); await page.waitForTimeout(200); assert.equal(await page.locator('progress').count(), 0); assert.equal((await big(0)).replace(/\D/g, ''), elo);
-    await btn('← Hauptmenü').click(); await page.waitForTimeout(300); await btn('Hell anzeigen').click(); await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1024, 700)); await page.waitForTimeout(500); await shot('menue-klein');
+    await btn('← Hauptmenü').click(); await page.waitForTimeout(300); await light(); await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1024, 700)); await page.waitForTimeout(500); await shot('menue-klein');
     await open(); await page.locator('.bars').waitFor(); await page.waitForTimeout(400); await shot('klein'); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'seitlich abgeschnitten');
   },
   async aussortieren() {
@@ -313,7 +315,7 @@ const scenarios = {
   },
   async toene() {
     // Mitschreiben, was wirklich abgespielt wird. Die Länge verrät den Ton.
-    const listen = () => page.evaluate(() => { window.heard = []; const start = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { const d = this.buffer.getChannelData(0); window.heard.push({ kind: { 12: 'move', 20: 'capture', 45: 'check' }[Math.round(this.buffer.duration * 100)], loud: Math.max(...d) > .1, ctx: this.context }); return start.apply(this, a); }; });
+    const listen = () => page.evaluate(() => { window.heard = []; const start = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { const d = this.buffer.getChannelData(0); if (this.buffer.duration < 5) window.heard.push({ kind: { 12: 'move', 20: 'capture', 45: 'check', 50: 'right', 35: 'wrong', 100: 'win', 90: 'lose', 70: 'draw' }[Math.round(this.buffer.duration * 100)], loud: Math.max(...d) > .1, ctx: this.context }); return start.apply(this, a); }; });
     const heard = () => page.evaluate(() => window.heard.map(h => h.kind)), until = n => page.waitForFunction(k => window.heard.length >= k, n);
     // Drei Rätsel: Der Gegner schlägt, zieht ruhig, gibt Schach
     const [{ Chess }, { parseFen }, { parseUci }] = await Promise.all([import('chessops/chess'), import('chessops/fen'), import('chessops/util')]);
@@ -321,6 +323,7 @@ const scenarios = {
     const { trail } = JSON.parse(readFileSync('src/shared/puzzles.json', 'utf8')), kinds = ['capture', 'move', 'check'], picks = kinds.map(k => trail.find(([, fen, m]) => kindOf(fen, m.split(' ')[0]) === k)); assert.ok(picks.every(Boolean));
     await page.waitForTimeout(300); await app.close();
     const d = new DatabaseSync(join(data, 'openchess.db')); picks.forEach((p, i) => d.prepare('insert into reviews values (?,0,?)').run(p[0], `2026-12-0${i + 1}`)); d.close();
+    { const q = new DatabaseSync(join(data, 'openchess.db')); q.prepare("insert or replace into settings values ('music','false')").run(); q.close(); }
     await launch(); await listen(); await page.waitForTimeout(300); await shot('menue');
     await page.locator('.duebar').click();
     for (let i = 0; i < 3; i++) {
@@ -332,10 +335,62 @@ const scenarios = {
     await btn('Hauptmenü').click(); await btn('Gegen Bots').click(); await page.locator('.foe', { hasText: 'Emil' }).click(); await page.getByText('Hilfen', { exact: false }).first().click(); await btn('Alles an').click(); await btn('Emil herausfordern').click();
     await page.evaluate(() => { window.heard = []; }); await move('e2e4'); await until(1); assert.equal((await heard())[0], 'move'); await myTurn(); await until(2);
     await btn('Zug zurück').click(); await page.waitForTimeout(500); assert.equal(await plies(), 0); assert.equal((await heard()).length, 2, 'Zurücknehmen klingt');
-    await btn('Töne ausschalten').click(); await move('d2d4'); await page.waitForFunction(() => document.querySelectorAll('.moves > span:not(.n)').length >= 2); await page.waitForTimeout(300); assert.equal((await heard()).length, 2, 'Ton trotz Schalter');
-    assert.equal(query("select value from settings where key='sound'")[0].value, 'false');
-    // Bleibt nach dem Neustart aus. Einschalten lässt gleich einen Zug hören.
-    await page.waitForTimeout(300); await app.close(); await launch(); await listen(); await btn('Töne einschalten').click(); await until(1); assert.deepEqual(await heard(), ['move']); await btn('Töne ausschalten').waitFor();
+    // Einstellungen öffnen sich über der Partie, ohne sie zu verlassen
+    const sw = n => page.getByRole('switch', { name: n }), slider = () => page.getByRole('slider', { name: 'Lautstärke' }), open = () => btn('Einstellungen').click(), done = () => btn('Fertig').click();
+    const db = k => query(`select value from settings where key='${k}'`)[0].value, on = async (n, v) => assert.equal(await sw(n).getAttribute('aria-checked'), String(v), n);
+    await open(); await shot('partie'); await sw('Töne').click(); await on('Töne', false); await on('Soundeffekte', true); await page.keyboard.press('f'); await page.keyboard.press('Escape'); await page.locator('dialog').waitFor({ state: 'detached' });
+    await page.getByText('Du bist am Zug').waitFor(); await move('d2d4'); await page.waitForFunction(() => document.querySelectorAll('.moves > span:not(.n)').length >= 2); await page.waitForTimeout(300); assert.equal((await heard()).length, 2, 'Ton trotz Schalter'); assert.equal(db('sound'), 'false');
+    // Soundeffekte laufen getrennt: Aufgeben klingt, ohne Effekte nicht
+    await btn('Aufgeben').click(); await page.locator('.modal').getByRole('button', { name: 'Aufgeben' }).click(); await until(3); assert.equal((await heard())[2], 'lose');
+    await page.waitForTimeout(300); await app.close(); await launch(); await listen(); await open(); await on('Töne', false); await on('Soundeffekte', true); await sw('Töne').click(); await until(1); assert.deepEqual(await heard(), ['move']);
+    await sw('Soundeffekte').click(); await on('Soundeffekte', false); await page.waitForTimeout(200); assert.equal((await heard()).length, 1); await sw('Soundeffekte').click(); await until(2); assert.equal((await heard())[1], 'right');
+    await sw('Dunkles Design').click(); await page.waitForTimeout(250); await shot('hell'); assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light'); await sw('Dunkles Design').click(); await done();
+    // Rätsel: falscher und richtiger Zug
+    const [, fen, ms] = trail[0], m = ms.split(' '); black = fen.split(' ')[1] === 'w';
+    await btn('Rätsel').first().click(); await btn('Rätsel lösen').click(); await page.getByText('Du bist am Zug').waitFor(); await page.waitForTimeout(300);
+    const p0 = Chess.fromSetup(parseFen(fen).unwrap()).unwrap(); p0.play(parseUci(m[0])); const { makeSquare } = await import('chessops/util');
+    let bad; for (const [a, to] of p0.allDests()) for (const b of to) { const u = makeSquare(a) + makeSquare(b), q = p0.clone(); q.play(parseUci(u)); if (!bad && u !== m[1].slice(0, 4) && !q.isEnd() && p0.board.get(a).role !== 'pawn' && p0.board.get(a).role !== 'king') bad = u; }
+    await page.evaluate(() => { window.heard = []; }); await move(bad); await page.waitForFunction(() => window.heard.some(h => h.kind === 'wrong')); await page.getByText('Du bist am Zug').waitFor(); await page.waitForTimeout(300);
+    for (let i = 1; i < m.length; i += 2) { await page.getByText('Du bist am Zug').waitFor(); await page.waitForTimeout(250); await move(m[i]); } await page.waitForFunction(() => window.heard.some(h => h.kind === 'right')); black = false;
+    // Regler: leiser, Probe beim Loslassen, 0 ist stumm, Einschalten holt ihn hoch
+    const gain = () => page.evaluate(() => window.gains.at(-1).gain.value), spy = () => page.evaluate(() => { window.gains = []; const c = AudioContext.prototype.createGain; AudioContext.prototype.createGain = function () { const g = c.call(this); window.gains.push(g); return g; }; });
+    await page.waitForTimeout(300); await app.close(); await launch(); await listen(); await spy(); await open(); assert.equal(await slider().inputValue(), '100');
+    const b = await slider().boundingBox(); await page.mouse.move(b.x + b.width - 12, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 5 }); assert.equal((await heard()).length, 0); await page.mouse.up();
+    await until(1); assert.equal(await slider().inputValue(), '50'); assert.equal(await gain(), .25); await shot('regler');
+    await slider().press('ArrowLeft'); await until(2); assert.equal(await slider().inputValue(), '45');
+    await slider().press('Home'); await page.waitForTimeout(200); assert.equal((await heard()).length, 2, 'Ton bei 0'); assert.equal(db('volume'), '0'); await shot('stumm');
+    await sw('Töne').click(); await sw('Töne').click(); await until(3); assert.equal(await slider().inputValue(), '50'); await slider().press('ArrowRight'); await until(4); await done();
+    // Bleibt nach dem Neustart und gilt auf jeder Seite
+    await page.waitForTimeout(300); await app.close(); await launch(); await listen(); await spy(); await btn('Gegen Bots').click(); await open(); assert.equal(await slider().inputValue(), '55'); await slider().press('ArrowRight'); await until(1); assert.ok(Math.abs(await gain() - .36) < 1e-6);
+    await page.mouse.click(5, 5); await page.locator('dialog').waitFor({ state: 'detached' });
+  },
+  async musik() {
+    // Mitschreiben, welches Stück läuft, und den Klang nachmessen
+    await page.context().addInitScript(() => {
+      window.music = []; window.long = 0; new PerformanceObserver(l => { for (const e of l.getEntries()) window.long = Math.max(window.long, e.duration); }).observe({ type: 'longtask' }); const P = AudioBufferSourceNode.prototype, start = P.start, stop = P.stop;
+      P.start = function (...a) { if (this.buffer.duration > 5 && this.context instanceof AudioContext) { const e = { at: performance.now() - (window.asked ?? 0), stopped: false, node: this }; window.music.push(e); } return start.apply(this, a); };
+      P.stop = function (...a) { const e = window.music.find(x => x.node === this); if (e) e.stopped = true; return stop.apply(this, a); };
+    });
+    await page.reload(); await page.waitForFunction(() => window.music.length === 1, null, { timeout: 60000 });
+    const measure = () => page.evaluate(() => {
+      const { node, at } = window.music.at(-1), b = node.buffer, d = b.getChannelData(0), n = b.sampleRate; let top = 0, bad = 0, sum = 0; for (const x of d) { if (!Number.isFinite(x)) bad++; top = Math.max(top, Math.abs(x)); sum += x * x; }
+      // Längste Stille und Stärke einzelner Tonhöhen in den ersten Sekunden
+      let quiet = 0, worst = 0; for (let i = 0; i < d.length - 8 * n; i += n / 4) { let m = 0; for (let k = 0; k < n / 4; k++) m = Math.max(m, Math.abs(d[i + k])); quiet = m < .01 ? quiet + .25 : 0; worst = Math.max(worst, quiet); }
+      const tone = f => { let a = 0, c = 0; for (let i = 0; i < 2 * n; i++) { a += d[i] * Math.sin(2 * Math.PI * f * i / n); c += d[i] * Math.cos(2 * Math.PI * f * i / n); } return Math.hypot(a, c) / n; };
+      return { rechenzeitMs: Math.round(at), stockt: Math.round(window.long), sekunden: Math.round(b.duration), top, bad, rms: Math.sqrt(sum / d.length), ende: Math.max(...d.slice(-2000).map(Math.abs)), worst, C4: tone(261.63), Cis4: tone(277.18), A2: tone(110), Gis2: tone(103.83), ctx: node.context.state };
+    });
+    const check = m => { console.log(JSON.stringify(m)); assert.equal(m.bad, 0); assert.ok(m.top > .15 && m.top <= .401, 'Pegel'); assert.ok(m.rms > .01, 'zu leise'); assert.ok(m.ende < .01, 'Ende abgeschnitten'); assert.ok(m.worst < 1.5, 'Lücke'); assert.equal(m.ctx, 'running'); m.sekunden < 160 ? assert.ok(m.C4 > 4 * m.Cis4) : assert.ok(m.A2 > 4 * m.Gis2); };
+    const one = await measure(); check(one);
+    // Am Ende folgt das andere Stück
+    assert.ok(one.rechenzeitMs < 6000, 'Musik kommt zu spät');
+    await page.evaluate(() => { window.asked = performance.now(); window.long = 0; window.music[0].node.onended(); }); await page.waitForFunction(() => window.music.length === 2, null, { timeout: 60000 }); const two = await measure(); check(two); assert.notEqual(one.sekunden, two.sekunden);
+    // Esc öffnet und schließt die Einstellungen, der Schalter hält die Musik an und bleibt nach dem Neustart so
+    const sw = page.getByRole('switch', { name: 'Musik' }), dialog = n => page.waitForFunction(k => document.querySelectorAll('dialog[open]').length === k, n), esc = async n => { await page.keyboard.press('Escape'); await dialog(n); await page.waitForTimeout(150); await dialog(n); };
+    await esc(1); await shot('einstellungen'); assert.equal(await sw.getAttribute('aria-checked'), 'true'); await sw.click(); assert.ok(await page.evaluate(() => window.music[1].stopped)); await esc(0); await esc(1); await esc(0);
+    await page.reload(); await page.waitForTimeout(2500); assert.equal(await page.evaluate(() => window.music.length), 0, 'Musik trotz Schalter'); await esc(1); assert.equal(await sw.getAttribute('aria-checked'), 'false'); await sw.click(); await page.waitForFunction(() => window.music.length === 1, null, { timeout: 60000 }); await esc(0);
+    // In der Partie: Esc schließt zuerst die offene Frage, erst danach öffnet es die Einstellungen. Die Partie bleibt.
+    await btn('Gegen Bots').click(); await esc(1); await esc(0); await page.locator('.foe', { hasText: 'Emil' }).click(); await btn('Emil herausfordern').click(); await myTurn();
+    await btn('Aufgeben').click(); await page.locator('.modal').waitFor(); await page.keyboard.press('Escape'); await page.locator('.modal').waitFor({ state: 'detached' }); await dialog(0); await esc(1); await esc(0); await myTurn(); await page.waitForTimeout(400); await move('e2e4'); await page.waitForFunction(() => document.querySelectorAll('.moves > span:not(.n)').length >= 2); assert.equal(await page.evaluate(() => window.music[0].stopped), false);
   },
   async galerie() {
     // Alle Hauptseiten in beiden Farben und zwei Fenstergrößen, ohne seitliches Abschneiden
@@ -347,7 +402,7 @@ const scenarios = {
     await launch();
     const fits = async n => { await page.waitForTimeout(350); await shot(n); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${n} seitlich abgeschnitten`); };
     for (const [mode, w, h] of [['dunkel', 1360, 860], ['hell', 1360, 860], ['klein', 1024, 700]]) {
-      await app.evaluate(({ BrowserWindow }, [a, b]) => BrowserWindow.getAllWindows()[0].setSize(a, b), [w, h]); if (mode === 'hell') await btn('Hell anzeigen').click(); if (mode === 'klein') await btn('Dunkel anzeigen').click();
+      await app.evaluate(({ BrowserWindow }, [a, b]) => BrowserWindow.getAllWindows()[0].setSize(a, b), [w, h]); if (mode !== 'dunkel') { await btn('Einstellungen').click(); await page.getByRole('switch', { name: 'Dunkles Design' }).click(); await fits(`${mode}-einstellungen`); assert.ok(await page.evaluate(() => { const d = document.querySelector('dialog'); return d.scrollHeight <= d.clientHeight + 1; }), 'Einstellungen scrollen'); await btn('Fertig').click(); }
       await page.mouse.move(2, 2); await fits(`${mode}-menue`); assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), `Hauptmenü scrollt: ${mode}`);
       for (const [n, name] of [['gegner', 'Gegen Bots'], ['raetsel', 'Rätsel'], ['taktik', 'Taktik'], ['lernen', 'Lernen'], ['verlauf', 'Zuletzt gespielt'], ['fortschritt', 'Fortschritt']]) {
         await btn(name, n === 'gegner').first().click(); if (n === 'fortschritt') await page.locator('.bars').waitFor({ timeout: 60000 }); await fits(`${mode}-${n}`);
@@ -380,8 +435,8 @@ const scenarios = {
     await page.getByText('10 von 10 gelöst').waitFor(); assert.equal(await btn('Spieß').getAttribute('aria-pressed'), 'true');
     // Gemischt verrät das Motiv nicht, Esc führt zurück
     await btn('Gemischt').click(); await page.waitForTimeout(200); await shot('gemischt'); await btn('Schwer üben').click(); await page.getByText('das Motiv verrate ich nicht').waitFor(); await solve(tactics[200]);
-    await page.keyboard.press('Escape'); await page.getByText('Welches Motiv ist es?').waitFor(); await btn('Hauptmenü', false).click();
-    await page.getByText('11 von 210 gelöst').waitFor(); await btn('Hell anzeigen').click(); await btn('Taktik', false).first().click(); await btn('Fesselung').click();
+    await back1(); await page.getByText('Welches Motiv ist es?').waitFor(); await btn('Hauptmenü', false).click();
+    await page.getByText('11 von 210 gelöst').waitFor(); await light(); await btn('Taktik', false).first().click(); await btn('Fesselung').click();
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1024, 700)); await page.waitForTimeout(400); await shot('klein');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'seitlich abgeschnitten');
     assert.ok(await fits(), 'Brett im kleinen Fenster abgeschnitten');
@@ -454,7 +509,7 @@ const scenarios = {
     await btn('Zuletzt gespielt', false).click(); await btn('Fortsetzen').first().click(); await page.waitForTimeout(400); await myTurn(); await move('f3h4'); await page.getByText('Dein zweiter Bauer ist jetzt ein Springer').waitFor(); await shot('umwandlung2'); await back(); await at(41); await page.waitForTimeout(300); await shot('weg3');
     // Ausspielen gegen Stockfish: verfehlen, von vorn
     await jump(30); await page.waitForTimeout(400); await mine(); await move('e2e3'); await page.waitForTimeout(300); await mine(); await shot('ausspielen'); await btn('Von vorn').click(); await mine(); await btn('← Lernweg').click();
-    await btn('Hauptmenü', false).click(); await page.getByText('Schritt 16 von 48').waitFor(); await btn('Hell anzeigen').click(); await btn('Lernen', false).first().click(); await page.waitForTimeout(300); await shot('hell');
+    await btn('Hauptmenü', false).click(); await page.getByText('Schritt 16 von 48').waitFor(); await light(); await btn('Lernen', false).first().click(); await page.waitForTimeout(300); await shot('hell');
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1024, 700)); await start(); await page.waitForTimeout(500); await shot('klein');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'seitlich abgeschnitten');
   },
@@ -501,7 +556,7 @@ const scenarios = {
     await open(1); await myTurn(); await move('e1g1'); await page.getByText('0-0', { exact: true }).waitFor();
     await open(2); await myTurn(); await move('b7a8'); await page.locator('.promo').waitFor(); await shot('umwandlung');
     await btn('Springer').click(); await page.getByText('bxa8=S', { exact: true }).waitFor();
-    await btn('Hauptmenü').click(); await btn('Hell anzeigen').click(); await shot('hell');
+    await btn('Hauptmenü').click(); await light(); await shot('hell');
     await page.waitForTimeout(300); assert.equal(query("select value from settings where key='theme'")[0].value, '"light"');
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1024, 700)); await page.waitForTimeout(400); await shot('klein');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'seitlich abgeschnitten');

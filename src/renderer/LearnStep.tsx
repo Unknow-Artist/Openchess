@@ -8,6 +8,7 @@ import { judge } from '../core/uci';
 import type { Analysis, Color, GameRecord } from '../shared/types';
 import { Board, type Arrow } from './Board';
 import { Promotion } from './Promotion';
+import { play } from './sound';
 
 interface Base { title: string; kind: string; onDone(): void; finish: ReactNode; done: boolean }
 export const say = (good: boolean, title: string, text?: string) => <div className="panel" aria-live="polite"><h2 className={good ? 'good' : 'bad'}>{title}</h2>{text && <p>{text}</p>}</div>;
@@ -33,7 +34,7 @@ function Lesson({ pages, title, kind, onDone, finish, done }: Base & { pages: Pa
   const show = (k: number) => { setI(k); setPlayed([]); setBad(null); setTried(null); setHelp(0); };
   useEffect(() => { if (tried) { const t = setTimeout(() => setTried(null), 800); return () => clearTimeout(t); } }, [tried]);
   useEffect(() => { if (played.length === 1 && p.reply && played[0] === p.move![0]) { const t = setTimeout(() => setPlayed([played[0], p.reply!]), 600); return () => clearTimeout(t); } }, [played]);
-  const move = (uci: string) => { if (!mine) return; if (p.move!.includes(uci)) { setPlayed([uci]); setBad(null); } else { setTried(uci); setBad(p.wrong?.[uci] ?? 'Das ist hier nicht gesucht. Versuch es noch mal.'); } };
+  const move = (uci: string) => { if (!mine) return; if (p.move!.includes(uci)) { setPlayed([uci]); setBad(null); play('right'); } else { play('wrong'); setTried(uci); setBad(p.wrong?.[uci] ?? 'Das ist hier nicht gesucht. Versuch es noch mal.'); } };
   const last = i === pages.length - 1, ready = !p.move || ok;
   return <div className="split"><div><Bar left={`Seite ${i + 1} von ${pages.length}`} right={mine ? 'Du bist am Zug' : ''} />
     <PlayBoard key={i} snap={snap} side={side} mine={mine} marks={ok || tried ? [] : p.marks} hint={help === 1 && mine ? p.move![0].slice(0, 2) : null} onMove={move}
@@ -56,7 +57,7 @@ function Quiz({ questions, title, kind, onDone, finish, done }: Base & { questio
   const moves: Arrow[] = pick === null ? [] : q.options.flatMap((o, k) => (o.move ? [{ uci: o.move, kind: k === q.right ? 'best' as const : 'threat' as const }] : []));
   return <div className="split"><div><Bar left={queue.length === 1 ? 'Letzte Frage' : `Noch ${queue.length} Fragen`} right={`${snap.turn === 'white' ? 'Weiß' : 'Schwarz'} ist am Zug`} /><Board snap={snap} orientation="white" arrows={moves} /></div>
     <div className="side"><Head kind={kind} title={title} /><div className="panel coach"><h2>{q.ask}</h2>
-      <div className="answers">{q.options.map((o, k) => <button key={o.text} className="b" aria-pressed={pick === k} disabled={pick !== null} onClick={() => setPick(k)}>{o.text}{pick !== null && k === q.right ? ' ✓' : pick === k ? ' ✗' : ''}</button>)}</div></div>
+      <div className="answers">{q.options.map((o, k) => <button key={o.text} className="b" aria-pressed={pick === k} disabled={pick !== null} onClick={() => { setPick(k); play(k === q.right ? 'right' : 'wrong'); }}>{o.text}{pick !== null && k === q.right ? ' ✓' : pick === k ? ' ✗' : ''}</button>)}</div></div>
       {pick !== null && say(right, right ? 'Richtig!' : 'Leider nein', q.why)}
       {done && over ? finish : pick !== null && <div className="btns"><button className="b p" autoFocus onClick={next}>{right && queue.length === 1 ? 'Fertig' : 'Weiter'}</button></div>}
     </div></div>;
@@ -75,9 +76,9 @@ function Fields({ title, kind, onDone, finish, done }: Base) {
   const pick = (s: string) => {
     if (over) return;
     if (!began.current) began.current = performance.now();
-    if (s !== goals[n]) return setMiss(s);
+    if (s !== goals[n]) { play('wrong'); return setMiss(s); }
     setMiss(null); setN(n + 1);
-    if (n + 1 === goals.length) { setTime(Math.round((performance.now() - began.current) / 1000)); onDone(); }
+    if (n + 1 === goals.length) { play('right'); setTime(Math.round((performance.now() - began.current) / 1000)); onDone(); }
   };
   return <div className="split"><div><Bar left={over ? 'Alle gefunden' : `Feld ${n + 1} von ${goals.length}`} /><Board snap={EMPTY} orientation="white" marks={n ? [goals[n - 1]] : []}><Grid side="white" onPick={pick} /></Board></div>
     <div className="side"><Head kind={kind} title={title} text="Der Buchstabe steht unten, die Zahl links." />
@@ -89,7 +90,7 @@ function Fields({ title, kind, onDone, finish, done }: Base) {
 function Taps({ title, kind, onDone, finish, done }: Base) {
   const [n, setN] = useState(0), [state, setState] = useState<'ask' | 'miss' | 'hit'>('ask'), [fen, sq] = TAPS[n], snap = useMemo(() => replay([], fen), [fen]), last = n === TAPS.length - 1;
   const side = snap.turn, from = state === 'hit' ? [...snap.dests].filter(([, to]) => to.includes(sq)).map(([a]) => ({ uci: a + sq, kind: 'best' as const })) : [];
-  return <div className="split"><div><Bar left={`Stellung ${n + 1} von ${TAPS.length}`} right={`Du spielst ${side === 'white' ? 'Weiß' : 'Schwarz'}`} /><Board snap={snap} orientation={side} arrows={from} marks={state === 'hit' ? [sq] : []}><Grid side={side} onPick={s => state !== 'hit' && setState(s === sq ? 'hit' : 'miss')} /></Board></div>
+  return <div className="split"><div><Bar left={`Stellung ${n + 1} von ${TAPS.length}`} right={`Du spielst ${side === 'white' ? 'Weiß' : 'Schwarz'}`} /><Board snap={snap} orientation={side} arrows={from} marks={state === 'hit' ? [sq] : []}><Grid side={side} onPick={s => { if (state === 'hit') return; setState(s === sq ? 'hit' : 'miss'); play(s === sq ? 'right' : 'wrong'); }} /></Board></div>
     <div className="side"><Head kind={kind} title={title} /><div className="panel coach"><p>Eine {side === 'white' ? 'schwarze' : 'weiße'} Figur kannst du umsonst schlagen. Klick sie an.</p></div>
       {state === 'miss' && say(false, 'Die nicht', 'Gesucht ist eine Figur, die du schlagen kannst und die niemand deckt.')}
       {state === 'hit' && say(true, 'Gefunden!', 'Du kannst sie schlagen, und niemand schlägt zurück.')}
@@ -100,7 +101,7 @@ function PlayOut({ fen, bot: botId, goal, task, seconds, title, kind, onDone, fi
   const [moves, setMoves] = useState<string[]>([]), [error, setError] = useState(false), [left, setLeft] = useState((seconds ?? 0) * 1000), [run, setRun] = useState(0);
   const snap = useMemo(() => replay(moves, fen), [moves, fen]), bot = botById(botId), timeUp = !!seconds && left <= 0, raw = playoutGoal(goal, snap), state = raw === 'open' && timeUp ? 'failed' : raw;
   const mine = state === 'open' && snap.turn === 'white';
-  useEffect(() => { if (state === 'done') onDone(); }, [state]);
+  useEffect(() => { if (state === 'done') { play('win'); onDone(); } else if (state === 'failed') play(snap.ending?.result === '1/2-1/2' ? 'draw' : 'lose'); }, [state]);
   useEffect(() => {
     if (state !== 'open' || snap.turn === 'white') return;
     let live = true; setError(false);
@@ -172,15 +173,16 @@ function Fix({ x, label, title, kind, last, onNext, finish }: { x: Mistake; labe
   const [tried, setTried] = useState<string | null>(null), [state, setState] = useState<'ask' | 'check' | 'bad' | 'good' | 'shown' | 'error'>('ask');
   const snap = useMemo(() => replay(tried ? [...x.prior, tried] : x.prior), [tried]), side = x.game.playerColor, over = state === 'good' || state === 'shown';
   const alive = useRef(true); useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const good = () => { play('right'); setState('good'); };
   const move = async (uci: string) => {
     setTried(uci);
-    if (uci === x.m.better) return setState('good');
+    if (uci === x.m.better) return good();
     setState('check');
     try {
       const after = replay([...x.prior, uci]), a = after.ending ? endedEval(after.ending) : await window.api.analyse([...x.prior, uci], false);
       if (!alive.current) return;
-      if (judge(x.before.cp, a.cp, side === 'white') === 'gut') return setState('good');
-      setState('bad'); setTimeout(() => alive.current && setTried(null), 700);
+      if (judge(x.before.cp, a.cp, side === 'white') === 'gut') return good();
+      play('wrong'); setState('bad'); setTimeout(() => alive.current && setTried(null), 700);
     } catch { if (alive.current) { setState('error'); setTried(null); } }
   };
   return <div className="split"><div><Bar left={label} right={`Partie gegen ${botById(x.game.opponentId).name}`} />

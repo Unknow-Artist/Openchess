@@ -8,7 +8,7 @@ function Entry({ title, text, onClick, children }: { title: string; text: string
   return <li><h2><button className="hit" onClick={onClick}>{title}</button></h2><span className="txt">{text}</span>{children}</li>;
 }
 
-export function Menu({ due, onReview, theme, onTheme, sound, onSound, onPlay, onCoach, onHistory, onProgress, onLearn, learnText, onPuzzles, puzzleText, onTactics, tacticText }: { /** Fällige Wiederholungen */ due: number; onReview(): void; onLearn(): void; learnText: string; onTactics(): void; tacticText: string; onPuzzles(): void; puzzleText: string; theme: string; sound: boolean; onSound(): void; onCoach(): void; onTheme(): void; onPlay(time?: string): void; onHistory(): void; onProgress(): void }) {
+export function Menu({ due, onReview, theme, onPlay, onCoach, onHistory, onProgress, onLearn, learnText, onPuzzles, puzzleText, onTactics, tacticText }: { /** Fällige Wiederholungen */ due: number; onReview(): void; onLearn(): void; learnText: string; onTactics(): void; tacticText: string; onPuzzles(): void; puzzleText: string; theme: string; onCoach(): void; onPlay(time?: string): void; onHistory(): void; onProgress(): void }) {
   const [quip] = useState(() => QUIPS[next++ % QUIPS.length]);
   return <div className="menu"><div className="choose">
     <h1>Openchess</h1><p className="quip">{quip}</p>
@@ -26,6 +26,5 @@ export function Menu({ due, onReview, theme, onTheme, sound, onSound, onPlay, on
       <Entry title="Zuletzt gespielt" text="Alle Partien" onClick={onHistory} />
       <Entry title="Fortschritt" text="Stärke und Fehler" onClick={onProgress} />
     </ul></nav>
-    <div className="prefs"><button className="theme" onClick={onTheme}>{theme === 'dark' ? 'Hell anzeigen' : 'Dunkel anzeigen'}</button><button className="theme" onClick={onSound}>{sound ? 'Töne ausschalten' : 'Töne einschalten'}</button></div>
   </div><div className="monarch"><Piece kind="k" wood={theme === 'dark' ? 'light' : 'dark'} viewBox="8 2 29 39" /></div></div>;
 }

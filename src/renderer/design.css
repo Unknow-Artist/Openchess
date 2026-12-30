@@ -82,7 +82,6 @@ main:has(>.screen>.menu){padding:0}main>.screen:has(>.menu){max-width:none}
 .hit:focus-visible{outline:0}.hit:focus-visible::after{outline:3px solid var(--hl);outline-offset:-1px}
 .quick{position:relative;z-index:2;flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 5px}
 .quick button{padding:5px 13px;border-radius:5px;box-shadow:inset 0 0 0 1px var(--brass);font-size:15px;font-weight:600;font-variant-numeric:lining-nums tabular-nums}.quick button:hover{background:var(--act);color:var(--on-act)}
-.prefs{display:flex;flex-wrap:wrap;gap:0 24px;margin-top:12px}.theme{color:var(--soft);font-size:14px;padding:6px 0}.theme:hover{color:var(--ink)}
 .monarch{align-self:center;height:min(80vh,680px);pointer-events:none}.monarch svg{width:100%;height:100%;filter:drop-shadow(16px 14px 16px rgb(20 9 3/.5))}[data-theme=light] .monarch svg{filter:drop-shadow(14px 12px 14px rgb(90 50 18/.35))}
 
 /* Bauernweg */
@@ -183,6 +182,6 @@ fieldset .b{padding:8px 14px}
 @media(max-width:1000px){main{padding:20px}.trailpage{grid-template-columns:minmax(0,1fr)}.map{height:60vh}.split,.pick,.unit{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){h1{font-size:34px}.menu{grid-template-columns:minmax(0,1fr);padding-inline:20px}.monarch{display:none}}
 /* Niedrige Fenster: alles bleibt ohne Scrollen sichtbar */
-@media(max-height:760px){.menu{padding-block:14px}.menu h1{font-size:48px}.quip{margin:4px 0 10px;min-height:0;font-size:16px}.duebar{padding:8px 14px;margin-bottom:10px;font-size:15px}.entries h2{font-size:21px}.entries li{padding-block:4px}.quick{margin:3px 0}.quick button{padding-block:3px}.prefs{margin-top:6px}}
+@media(max-height:760px){.menu{padding-block:14px}.menu h1{font-size:48px}.quip{margin:4px 0 10px;min-height:0;font-size:16px}.duebar{padding:8px 14px;margin-bottom:10px;font-size:15px}.entries h2{font-size:21px}.entries li{padding-block:4px}.quick{margin:3px 0}.quick button{padding-block:3px}}
 @media(max-width:560px){.game{grid-template-columns:80px 1fr;padding-right:16px}.game .btns{grid-column:1/-1}.path button{grid-template-columns:80px 1fr auto}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}.foe:hover .glyph{transform:none}}

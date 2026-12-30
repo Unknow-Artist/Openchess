@@ -6,6 +6,7 @@ import { replay } from '../core/rules';
 import { judge } from '../core/uci';
 import { when } from './History';
 import { PlayBoard, say } from './LearnStep';
+import { play } from './sound';
 
 /** Eine Stellung aus einer eigenen Partie: Finde einen besseren Zug als damals. */
 export function OwnMistake({ mistake: x, label, note, onMiss, onSolved, after }: { mistake: Mistake; label: string; note: string | null; onMiss(): void; onSolved(clean: boolean): void; after: ReactNode }) {
@@ -30,7 +31,7 @@ export function OwnMistake({ mistake: x, label, note, onMiss, onSolved, after }:
       const ok = await good(uci);
       if (!alive.current) return;
       if (ok) { setState('done'); onSolved(clean.current); return; }
-      miss(); setState('bad'); setTimeout(() => alive.current && setTried(null), 700);
+      miss(); setState('bad'); play('wrong'); setTimeout(() => alive.current && setTried(null), 700);
     } catch { if (alive.current) { setState('error'); setTried(null); } }
   };
   const showHelp = () => { miss(); setHelp(help ? 2 : 1); };
